@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Kéo Chốt Giải Cứu</title>
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    :root {
+      --gold: #fbbf24;
+      --emerald: #10b981;
+      --sky: #38bdf8;
+      --bg-deep: #0b1020;
+      --panel-border: rgba(251, 191, 36, 0.42);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-deep); color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none; overscroll-behavior: none;
+    }
+    #safe-probe { position: fixed; top: 0; left: 0; width: 0; height: env(safe-area-inset-top, 0px); pointer-events: none; opacity: 0; }
+    #game-canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #ui-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .is-off { display: none !important; }
+    body.yt-paused, body.yt-paused * { animation-play-state: paused !important; transition: none !important; }
+    body.yt-paused #ui-root, body.yt-paused #game-canvas { pointer-events: none !important; }
+
+    #hud {
+      position: fixed; left: 12px; right: 12px; top: max(56px, env(safe-area-inset-top, 56px)); height: 50px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 20;
+    }
+    .hud-group { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .hud-pill {
+      display: flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid rgba(251, 191, 36, 0.36); border-radius: 999px; padding: 6px 11px;
+      font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38); white-space: nowrap;
+    }
+    .hud-pill .accent { color: var(--gold); }
+    .hud-title-tag { color: #cbd5e1; font-weight: 600; font-size: 12px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(251, 191, 36, 0.42);
+      background: rgba(15, 23, 42, 0.92); color: var(--text-main); font-size: 16px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover { transform: scale(1.07); border-color: var(--gold); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    #tutorial-bar {
+      position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom, 12px)); transform: translateX(-50%);
+      max-width: min(92vw, 480px); background: rgba(15, 23, 42, 0.92); border: 1.5px solid rgba(56, 189, 248, 0.55);
+      border-radius: 14px; padding: 8px 16px; font-size: 13px; font-weight: 600; color: #e0f2fe; text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 18;
+    }
+
+    .overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: calc(max(56px, env(safe-area-inset-top, 56px)) + 8px) 16px 20px;
+      background: radial-gradient(circle at 50% 35%, rgba(30, 41, 59, 0.65), rgba(7, 11, 23, 0.88));
+      pointer-events: auto; z-index: 30;
+    }
+    #screen-menu.overlay { background: radial-gradient(circle at 50% 30%, rgba(15, 23, 42, 0.25), rgba(7, 11, 23, 0.72)); }
+    .card {
+      width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto;
+      background: linear-gradient(165deg, rgba(22, 31, 54, 0.96), rgba(11, 16, 32, 0.98));
+      border: 2px solid var(--panel-border); border-radius: 24px; padding: 20px 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12); text-align: center;
+    }
+    .game-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.45); color: var(--gold); font-size: 11px; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px;
+    }
+    .menu-title {
+      margin: 4px 0 6px; font-size: clamp(26px, 6vw, 35px); font-weight: 900; line-height: 1.15;
+      background: linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #d97706 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 8px rgba(217, 119, 6, 0.4));
+    }
+    .menu-sub { margin: 0 0 14px; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px; padding: 9px 8px; }
+    .stat-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 20px; font-weight: 800; color: var(--gold); margin-top: 2px; }
+    .btn-stack { display: flex; flex-direction: column; gap: 10px; }
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 12px 16px; font-size: 15px; font-weight: 800; color: #fff;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-row .btn { flex: 1 1 120px; }
+    .btn-primary { background: linear-gradient(180deg, #34d399 0%, #059669 100%); box-shadow: 0 5px 0 #065f46, 0 10px 20px rgba(16, 185, 129, 0.35); }
+    .btn-gold { background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%); color: #1e1b18; box-shadow: 0 5px 0 #92400e, 0 10px 20px rgba(245, 158, 11, 0.35); }
+    .btn-secondary { background: linear-gradient(180deg, #334155 0%, #1e293b 100%); border: 1.5px solid rgba(148, 163, 184, 0.35); box-shadow: 0 4px 0 #0f172a; }
+    .btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(2px); }
+    .btn.kb-selected, .lvl-tile.kb-selected { outline: 3px solid #38bdf8; outline-offset: 2px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .controls-hint { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.18); font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
+
+    .level-card { max-width: 520px; }
+    .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 14px; }
+    .lvl-tile {
+      aspect-ratio: 1 / 1.04; border-radius: 14px; border: 1.5px solid rgba(251, 191, 36, 0.35);
+      background: linear-gradient(165deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      color: var(--text-main); display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; cursor: pointer; padding: 4px; transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .lvl-tile.unlocked:hover { transform: scale(1.05); border-color: var(--gold); }
+    .lvl-tile.locked { opacity: 0.42; border-color: rgba(148, 163, 184, 0.2); cursor: not-allowed; }
+    .lvl-tile.current { border-color: var(--emerald); box-shadow: 0 0 14px rgba(16, 185, 129, 0.35); }
+    .lvl-num { font-size: 17px; font-weight: 800; line-height: 1; }
+    .lvl-stars { font-size: 11px; letter-spacing: -1px; color: var(--gold); }
+
+    .end-main-title {
+      margin: 0 0 4px; font-size: clamp(34px, 8vw, 48px); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase;
+      background: linear-gradient(180deg, #ffffff 0%, #fde68a 55%, #f59e0b 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 4px 12px rgba(245, 158, 11, 0.45));
+    }
+    .end-status { display: inline-block; padding: 6px 16px; border-radius: 999px; font-size: 16px; font-weight: 800; margin: 4px 0 8px; }
+    .end-status.win { background: rgba(16, 185, 129, 0.2); border: 1.5px solid #34d399; color: #6ee7b7; }
+    .end-status.lose { background: rgba(239, 68, 68, 0.2); border: 1.5px solid #f87171; color: #fca5a5; }
+    .end-status.grand { background: rgba(251, 191, 36, 0.24); border: 1.5px solid #fbbf24; color: #fde68a; }
+    .end-reason { font-size: 13px; color: #cbd5e1; margin: 0 0 8px; min-height: 18px; }
+    .end-stars { font-size: 36px; letter-spacing: 6px; margin: 4px 0 12px; filter: drop-shadow(0 3px 8px rgba(251, 191, 36, 0.45)); }
+    .end-stars .star-dim { opacity: 0.22; filter: grayscale(1); }
+    .pause-title { margin: 0 0 8px; font-size: 32px; font-weight: 900; letter-spacing: 0.04em; color: var(--gold); }
+
+    @media (max-width: 420px) {
+      .hud-title-tag { display: none; }
+      .hud-pill { padding: 5px 9px; font-size: 12px; }
+      .icon-btn { width: 34px; height: 34px; font-size: 15px; }
+      .card { padding: 16px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="safe-probe"></div>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root">
+    <div id="hud" class="is-off">
+      <div class="hud-group">
+        <div class="hud-pill"><span class="accent" id="hud-level">Màn 1/25</span><span class="hud-title-tag" id="hud-title">Khởi Đầu</span></div>
+        <div class="hud-pill"><span>💎</span><span id="hud-gems">0/3</span></div>
+        <div class="hud-pill"><span class="accent">★</span><span id="hud-score">0</span></div>
+      </div>
+      <div class="hud-group">
+        <button class="icon-btn" id="btn-hint" title="Gợi ý (H)">💡</button>
+        <button class="icon-btn" id="btn-restart" title="Chơi lại (R)">↻</button>
+        <button class="icon-btn" id="btn-hud-sound" title="Âm thanh">🔊</button>
+        <button class="icon-btn" id="btn-pause" title="Tạm dừng (Esc)">⏸</button>
+      </div>
+    </div>
+
+    <div id="tutorial-bar" class="is-off"></div>
+
+    <div id="screen-menu" class="overlay">
+      <div class="card">
+        <div class="game-badge">ĐỀN ĐÁ &amp; DUNG NHAM • 25 MÀN CHƠI</div>
+        <h1 class="menu-title">KÉO CHỐT GIẢI CỨU</h1>
+        <p class="menu-sub">Rút chốt thông minh, hóa giải dung nham, phá nát bẫy gai và mở lối về cửa thoát an toàn!</p>
+        <div class="stats-row">
+          <div class="stat-box"><div class="stat-label">Điểm Cao Nhất</div><div class="stat-val" id="menu-highscore">0</div></div>
+          <div class="stat-box"><div class="stat-label">Tổng Số Sao</div><div class="stat-val" id="menu-stars">⭐ 0 / 75</div></div>
+        </div>
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-play" data-kb="menu">▶ CHƠI NGAY (Màn 1)</button>
+          <button class="btn btn-gold" id="btn-levels" data-kb="menu">🗺 CHỌN MÀN (25 Màn)</button>
+          <button class="btn btn-secondary" id="btn-menu-sound" data-kb="menu">🔊 ÂM THANH: BẬT</button>
+        </div>
+        <div class="controls-hint">
+          <b>Điều khiển:</b> Chuột / Chạm (kéo hoặc chạm chốt) • Bàn phím: <b>Tab / Mũi tên / WASD</b> chọn chốt, <b>Space / Enter</b> kéo chốt, <b>R</b> chơi lại, <b>Esc</b> tạm dừng.
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-levels" class="overlay is-off">
+      <div class="card level-card">
+        <div class="game-badge">BẢN ĐỒ THỬ THÁCH</div>
+        <h2 class="menu-title" style="font-size: 24px; margin-bottom: 4px;">CHỌN MÀN CHƠI</h2>
+        <p class="menu-sub" style="margin-bottom: 8px;">Hoàn thành từng màn để mở khóa thử thách tiếp theo</p>
+        <div class="level-grid" id="level-grid"></div>
+        <button class="btn btn-secondary" id="btn-levels-back" data-kb="levels">⬅ QUAY LẠI MENU</button>
+      </div>
+    </div>
+
+    <div id="modal-pause" class="overlay is-off">
+      <div class="card">
+        <h2 class="pause-title">TẠM DỪNG</h2>
+        <p class="menu-sub" id="pause-desc">Trò chơi đang tạm dừng.</p>
+        <div class="btn-stack" id="pause-actions">
+          <button class="btn btn-primary" id="btn-resume" data-kb="pause">▶ TIẾP TỤC</button>
+          <button class="btn btn-gold" id="btn-pause-restart" data-kb="pause">↻ CHƠI LẠI</button>
+          <button class="btn btn-secondary" id="btn-pause-levels" data-kb="pause">🗺 CHỌN MÀN</button>
+          <button class="btn btn-secondary" id="btn-pause-menu" data-kb="pause">🏠 MENU CHÍNH</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-end" class="overlay is-off">
+      <div class="card">
+        <h2 class="end-main-title">KẾT THÚC</h2>
+        <div class="end-status win" id="end-status">CHIẾN THẮNG!</div>
+        <p class="end-reason" id="end-reason"></p>
+        <div class="end-stars" id="end-stars">⭐⭐⭐</div>
+        <div class="stats-row">
+          <div class="stat-box"><div class="stat-label">Điểm Màn Này</div><div class="stat-val" id="end-level-score">0</div></div>
+          <div class="stat-box"><div class="stat-label">Tổng Điểm Cao</div><div class="stat-val" id="end-total-score">0</div></div>
+        </div>
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-end-next" data-kb="end">▶ CHƠI TIẾP</button>
+          <div class="btn-row">
+            <button class="btn btn-gold" id="btn-end-replay" data-kb="end">↻ CHƠI LẠI</button>
+            <button class="btn btn-secondary" id="btn-end-menu" data-kb="end">🏠 MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. YOUTUBE PLAYABLES SDK INTEGRATION & SAFE STORAGE
+    // =========================================================================
+    const isPlayables = (typeof ytgame !== 'undefined' && ytgame.IN_PLAYABLES_ENV === true);
+    const STORAGE_KEY = 'keo_chot_giai_cuu_save_v1';
+    const TOTAL_LEVELS = 25;
+
+    let isDataLoaded = false;
+    let cloudSaveLocked = false;
+    let isSystemPaused = false;
+    let isManualPaused = false;
+    let ytAudioEnabled = true;
+    let isBootReady = false;
+
+    const createDefaultSave = () => ({ highScore: 0, unlockedLevel: 1, levelStars: {}, levelScores: {}, soundEnabled: true });
+    let savedData = createDefaultSave();
+
+    function computeTotalScore(scoresObj) {
+      let total = 0;
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const s = Number(scoresObj[String(i)] || 0);
+        if (Number.isFinite(s) && s > 0) total += Math.floor(s);
+      }
+      return Math.floor(total);
+    }
+
+    function computeTotalStars() {
+      let stars = 0;
+      for (let i = 1; i <= TOTAL_LEVELS; i++) stars += Number(savedData.levelStars[String(i)] || 0);
+      return stars;
+    }
+
+    function sanitizeSaveData(raw) {
+      const def = createDefaultSave();
+      if (!raw || typeof raw !== 'object') return def;
+      const out = createDefaultSave();
+      out.highScore = Number.isFinite(Number(raw.highScore)) ? Math.max(0, Math.floor(Number(raw.highScore))) : 0;
+      const ul = Number.isFinite(Number(raw.unlockedLevel)) ? Math.floor(Number(raw.unlockedLevel)) : 1;
+      out.unlockedLevel = Math.min(TOTAL_LEVELS, Math.max(1, ul));
+      out.soundEnabled = (typeof raw.soundEnabled === 'boolean') ? raw.soundEnabled : true;
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const k = String(i);
+        if (raw.levelStars && Number.isFinite(Number(raw.levelStars[k])) && Number(raw.levelStars[k]) > 0) {
+          out.levelStars[k] = Math.min(3, Math.floor(Number(raw.levelStars[k])));
+        }
+        if (raw.levelScores && Number.isFinite(Number(raw.levelScores[k])) && Number(raw.levelScores[k]) > 0) {
+          out.levelScores[k] = Math.floor(Number(raw.levelScores[k]));
+        }
+      }
+      const sum = computeTotalScore(out.levelScores);
+      if (sum > out.highScore) out.highScore = sum;
+      return out;
+    }
+
+    function safeFirstFrameReady() {
+      try { if (typeof ytgame !== 'undefined' && ytgame.game && typeof ytgame.game.firstFrameReady === 'function') ytgame.game.firstFrameReady(); } catch (e) {}
+    }
+    function safeGameReady() {
+      try { if (typeof ytgame !== 'undefined' && ytgame.game && typeof ytgame.game.gameReady === 'function') ytgame.game.gameReady(); } catch (e) {}
+    }
+
+    async function loadData() {
+      if (isPlayables && typeof ytgame !== 'undefined' && ytgame.game && typeof ytgame.game.loadData === 'function') {
+        try {
+          const str = await ytgame.game.loadData();
+          if (str === '' || str === null || str === undefined) {
+            savedData = createDefaultSave();
+          } else {
+            try {
+              const parsed = (typeof str === 'string') ? JSON.parse(str) : str;
+              savedData = sanitizeSaveData(parsed);
+            } catch (pe) { savedData = createDefaultSave(); }
+          }
+        } catch (err) {
+          cloudSaveLocked = true;
+          savedData = createDefaultSave();
+        }
+      } else {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          savedData = raw ? sanitizeSaveData(JSON.parse(raw)) : createDefaultSave();
+        } catch (e) { savedData = createDefaultSave(); }
+      }
+      isDataLoaded = true;
+    }
+
+    async function saveData() {
+      if (!isDataLoaded) return;
+      const payload = JSON.stringify({
+        highScore: Math.floor(savedData.highScore),
+        unlockedLevel: Math.floor(savedData.unlockedLevel),
+        levelStars: savedData.levelStars,
+        levelScores: savedData.levelScores,
+        soundEnabled: Boolean(savedData.soundEnabled)
+      });
+      if (isPlayables) {
+        if (cloudSaveLocked) return;
+        try { if (typeof ytgame !== 'undefined' && ytgame.game && typeof ytgame.game.saveData === 'function') await ytgame.game.saveData(payload); } catch (e) {}
+      } else {
+        try { localStorage.setItem(STORAGE_KEY, payload); } catch (e) {}
+      }
+    }
+
+    function sendScoreSafe(value) {
+      const intScore = Math.max(0, Math.floor(Number(value) || 0));
+      if (!isPlayables) return;
+      try {
+        if (typeof ytgame !== 'undefined' && ytgame.engagement && typeof ytgame.engagement.sendScore === 'function') {
+          const p = ytgame.engagement.sendScore({ value: intScore });
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function initSystemListeners() {
+      try {
+        if (typeof ytgame !== 'undefined' && ytgame.system) {
+          if (isPlayables && typeof ytgame.system.isAudioEnabled === 'function') {
+            ytAudioEnabled = (ytgame.system.isAudioEnabled() !== false);
+          } else {
+            ytAudioEnabled = true;
+          }
+          if (typeof ytgame.system.onAudioEnabledChange === 'function') {
+            ytgame.system.onAudioEnabledChange((en) => { ytAudioEnabled = Boolean(en); syncAudioContextState(); updateSoundUI(); });
+          }
+          if (typeof ytgame.system.onPause === 'function') ytgame.system.onPause(handleSystemPause);
+          if (typeof ytgame.system.onResume === 'function') ytgame.system.onResume(handleSystemResume);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. WEB AUDIO PROCEDURAL SOUND ENGINE
+    // =========================================================================
+    let audioCtx = null, masterGain = null, compressor = null, noiseBuffer = null;
+    let audioUnlocked = false, lastSizzleSoundTime = -10, lastSplashSoundTime = -10;
+    const isSystemAudioActive = () => Boolean(ytAudioEnabled && !isSystemPaused);
+    const isSoundAllowed = () => Boolean(ytAudioEnabled && savedData.soundEnabled && !isSystemPaused);
+
+    function updateMasterGain() {
+      if (!audioCtx || !masterGain) return;
+      const target = isSoundAllowed() ? 1 : 0;
+      try {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setValueAtTime(target, audioCtx.currentTime);
+      } catch (e) {
+        masterGain.gain.value = target;
+      }
+    }
+
+    function ensureAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = isSoundAllowed() ? 1 : 0;
+          if (typeof audioCtx.createDynamicsCompressor === 'function') {
+            compressor = audioCtx.createDynamicsCompressor();
+            compressor.threshold.setValueAtTime(-14, audioCtx.currentTime);
+            compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+            compressor.ratio.setValueAtTime(4, audioCtx.currentTime);
+            compressor.attack.setValueAtTime(0.003, audioCtx.currentTime);
+            compressor.release.setValueAtTime(0.12, audioCtx.currentTime);
+            masterGain.connect(compressor);
+            compressor.connect(audioCtx.destination);
+          } else {
+            masterGain.connect(audioCtx.destination);
+          }
+          const len = Math.floor(audioCtx.sampleRate * 0.6);
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        return audioCtx;
+      } catch (e) { return null; }
+    }
+
+    function playSilentUnlockBurst(ctx) {
+      if (!ctx || audioUnlocked) return;
+      try {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        if (ctx.state === 'running') audioUnlocked = true;
+      } catch (e) {}
+    }
+
+    function syncAudioContextState() {
+      if (!audioCtx) return;
+      updateMasterGain();
+      try {
+        if (!isSystemAudioActive()) {
+          if (audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+        } else if (audioCtx.state !== 'running') {
+          audioCtx.resume().then(() => updateMasterGain()).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function unlockAudioOnGesture() {
+      if (isSystemPaused) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      updateMasterGain();
+      if (isSystemAudioActive() && ctx.state !== 'running') {
+        playSilentUnlockBurst(ctx);
+        ctx.resume().then(() => {
+          playSilentUnlockBurst(ctx);
+          if (ctx.state === 'running') audioUnlocked = true;
+          syncAudioContextState();
+        }).catch(() => {});
+      } else if (ctx.state === 'running') {
+        playSilentUnlockBurst(ctx);
+        audioUnlocked = true;
+        syncAudioContextState();
+      } else {
+        syncAudioContextState();
+      }
+    }
+
+    function scheduleTone(ctx, f0, f1, dur, type, vol, off = 0) {
+      if (!isSoundAllowed() || !ctx || ctx.state !== 'running' || !masterGain) return;
+      updateMasterGain();
+      try {
+        const t = ctx.currentTime + off, osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(Math.max(20, f0), t);
+        if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + Math.min(0.015, dur * 0.2));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + dur + 0.02);
+      } catch (e) {}
+    }
+
+    function playTone(f0, f1, dur, type, vol, off = 0) {
+      if (!isSoundAllowed()) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'running') {
+        scheduleTone(ctx, f0, f1, dur, type, vol, off);
+      } else {
+        playSilentUnlockBurst(ctx);
+        ctx.resume().then(() => {
+          if (ctx.state === 'running') audioUnlocked = true;
+          if (isSoundAllowed() && ctx.state === 'running') {
+            scheduleTone(ctx, f0, f1, dur, type, vol, off + 0.02);
+          } else {
+            syncAudioContextState();
+          }
+        }).catch(() => {});
+      }
+    }
+
+    function scheduleNoise(ctx, f0, f1, q, dur, vol, fType = 'bandpass', off = 0) {
+      if (!isSoundAllowed() || !ctx || ctx.state !== 'running' || !noiseBuffer || !masterGain) return;
+      updateMasterGain();
+      try {
+        const t = ctx.currentTime + off, src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = noiseBuffer; flt.type = fType; flt.Q.setValueAtTime(q, t);
+        flt.frequency.setValueAtTime(f0, t); flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(flt); flt.connect(g); g.connect(masterGain); src.start(t); src.stop(t + dur + 0.02);
+      } catch (e) {}
+    }
+
+    function playNoise(f0, f1, q, dur, vol, fType = 'bandpass', off = 0) {
+      if (!isSoundAllowed()) return;
+      const ctx = ensureAudioContext();
+      if (!ctx || !noiseBuffer) return;
+      if (ctx.state === 'running') {
+        scheduleNoise(ctx, f0, f1, q, dur, vol, fType, off);
+      } else {
+        playSilentUnlockBurst(ctx);
+        ctx.resume().then(() => {
+          if (ctx.state === 'running') audioUnlocked = true;
+          if (isSoundAllowed() && ctx.state === 'running') {
+            scheduleNoise(ctx, f0, f1, q, dur, vol, fType, off + 0.02);
+          } else {
+            syncAudioContextState();
+          }
+        }).catch(() => {});
+      }
+    }
+
+    const SFX = {
+      click: () => playTone(560, 780, 0.075, 'triangle', 0.22),
+      grab: () => playTone(460, 620, 0.06, 'triangle', 0.16),
+      pull: () => { playTone(280, 690, 0.16, 'triangle', 0.22); playNoise(1400, 2600, 2.2, 0.12, 0.10); },
+      snapBack: () => playTone(200, 110, 0.09, 'triangle', 0.18),
+      sizzle: (t) => { if (t - lastSizzleSoundTime < 0.09) return; lastSizzleSoundTime = t; playNoise(3200, 950, 1.4, 0.24, 0.22); },
+      splash: (t) => { if (t - lastSplashSoundTime < 0.12) return; lastSplashSoundTime = t; const b = 620 + Math.random() * 340; playTone(b, b * 1.4, 0.06, 'sine', 0.09); },
+      smash: () => { playTone(135, 36, 0.28, 'sine', 0.30); playNoise(950, 180, 0.8, 0.22, 0.24, 'lowpass'); },
+      gem: () => { playTone(784, 820, 0.1, 'sine', 0.20, 0); playTone(1046.5, 1080, 0.14, 'sine', 0.20, 0.055); playTone(1318.5, 1360, 0.18, 'triangle', 0.16, 0.11); },
+      melt: () => { playTone(340, 110, 0.22, 'sawtooth', 0.16); playNoise(2200, 700, 1.8, 0.18, 0.16); },
+      win: () => [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, n, 0.22, 'triangle', 0.22, i * 0.09)),
+      grandWin: () => [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5].forEach((n, i) => playTone(n, n, 0.26, 'triangle', 0.24, i * 0.095)),
+      lose: () => { playTone(360, 240, 0.18, 'sawtooth', 0.18, 0); playTone(235, 125, 0.3, 'sawtooth', 0.20, 0.15); }
+    };
+
+    // =========================================================================
+    // 3. 25 HAND-CRAFTED VERIFIED LEVELS (VIRTUAL 540x760)
+    // =========================================================================
+    const VW = 540, VH = 760;
+    const w = (x1, y1, x2, y2, r = 10) => ({ x1, y1, x2, y2, r });
+    const pin = (id, x1, y1, x2, y2, isTrap = false) => ({ id, x1, y1, x2, y2, isTrap });
+    const gridParticles = (type, cx, cy, cols, rows, sp) => {
+      const list = [], x0 = cx - ((cols - 1) * sp) / 2, y0 = cy - ((rows - 1) * sp) / 2;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        list.push({ type, x: x0 + c * sp + (r % 2 === 0 ? -1.1 : 1.1), y: y0 + r * sp });
+      }
+      return list;
+    };
+    const waterBox = (cx, cy, cols, rows) => gridParticles('water', cx, cy, cols, rows, 11.8);
+    const lavaBox = (cx, cy, cols, rows) => gridParticles('lava', cx, cy, cols, rows, 12.2);
+    const gem = (x, y, kind = 'diamond', dynamic = false) => ({ x, y, kind, dynamic });
+    const spikes = (x, y, width = 46) => ({ x, y, width });
+    const boulder = (x, y, r = 22) => ({ x, y, r });
+
+    const LEVELS = [
+      // Màn 1 — Hướng dẫn cơ bản | Lời giải: Kéo #1
+      {
+        id: 1, title: 'Khởi Đầu', tutorial: 'Kéo hoặc chạm vào chốt vàng (hoặc nhấn Space) để mở đường!', solution: [1],
+        hero: { x: 115, y: 496, facing: 1 }, exit: { x: 430, y: 486 },
+        walls: [w(70,350,470,350), w(70,350,70,520), w(470,350,470,520), w(70,520,470,520), w(205,350,205,420)],
+        pins: [pin(1,205,514,205,315)],
+        gems: [gem(270,496,'coin'), gem(320,496,'diamond'), gem(370,496,'coin')],
+        particles: [], spikes: [], boulders: []
+      },
+      // Màn 2 — Nước + Dung Nham -> Đá xám | Lời giải: Kéo #1 -> #2
+      {
+        id: 2, title: 'Nước Hóa Đá', tutorial: 'Thả nước dập dung nham thành đá xám an toàn trước khi cho nhân vật qua!', solution: [1, 2],
+        hero: { x: 115, y: 536, facing: 1 }, exit: { x: 435, y: 526 },
+        walls: [
+          w(70,560,215,560), w(215,560,215,602), w(215,602,325,602), w(325,602,325,560), w(325,560,470,560),
+          w(70,390,70,560), w(470,390,470,560), w(70,390,215,390), w(325,390,470,390), w(185,390,185,455),
+          w(215,160,325,160), w(215,160,215,390), w(325,160,325,390)
+        ],
+        pins: [pin(1,210,305,355,305), pin(2,185,554,185,425)],
+        gems: [gem(270,526,'diamond'), gem(360,536,'coin'), gem(396,536,'coin')],
+        particles: [...waterBox(270,232,6,4), ...lavaBox(270,578,6,3)],
+        spikes: [], boulders: []
+      },
+      // Màn 3 — Chốt bẫy giả | Lời giải: Chỉ kéo #1 (KHÔNG kéo #2 bẫy dung nham)
+      {
+        id: 3, title: 'Chốt Bẫy Giả', tutorial: 'Cẩn thận! Không phải chốt nào cũng nên kéo — tránh chốt bẫy giữ dung nham!', solution: [1],
+        hero: { x: 115, y: 536, facing: 1 }, exit: { x: 435, y: 526 },
+        walls: [
+          w(70,560,470,560), w(70,385,70,560), w(470,385,470,560), w(70,385,225,385), w(325,385,470,385), w(190,385,190,455),
+          w(225,160,325,160), w(225,160,225,385), w(325,160,325,385)
+        ],
+        pins: [pin(1,190,554,190,425), pin(2,220,315,360,315,true)],
+        gems: [gem(275,536,'coin'), gem(320,536,'diamond'), gem(365,536,'coin')],
+        particles: [...lavaBox(275,240,6,4)], spikes: [], boulders: []
+      },
+      // Màn 4 — Đá tảng phá bẫy gai | Lời giải: Kéo #1 -> #2
+      {
+        id: 4, title: 'Đá Nát Bẫy Gai', tutorial: 'Thả đá tảng rơi đè nát bẫy gai trước khi cho nhân vật bước qua!', solution: [1, 2],
+        hero: { x: 115, y: 536, facing: 1 }, exit: { x: 435, y: 526 },
+        walls: [
+          w(70,560,240,560), w(240,560,240,584), w(240,584,305,584), w(305,584,305,560), w(305,560,470,560),
+          w(70,390,70,560), w(470,390,470,560), w(70,390,235,390), w(310,390,470,390), w(190,390,190,455),
+          w(235,165,310,165), w(235,165,235,390), w(310,165,310,390)
+        ],
+        pins: [pin(1,230,290,350,290), pin(2,190,554,190,425)],
+        gems: [gem(340,536,'coin'), gem(374,536,'diamond'), gem(404,536,'coin')],
+        particles: [], spikes: [spikes(272,574,46)], boulders: [boulder(272,232,22)]
+      },
+      // Màn 5 — Bảo vệ kim cương khỏi dung nham | Lời giải: Kéo #1 -> #2 -> #3
+      {
+        id: 5, title: 'Cứu Kim Cương', tutorial: 'Dung nham làm tan chảy kim cương! Hãy hóa đá dung nham trước khi mở chốt #2.', solution: [1, 2, 3],
+        hero: { x: 115, y: 556, facing: 1 }, exit: { x: 435, y: 546 },
+        walls: [
+          w(70,580,470,580), w(70,420,70,580), w(470,420,470,580), w(70,420,215,420), w(325,420,470,420), w(180,420,180,480),
+          w(215,110,325,110), w(215,110,215,420), w(325,110,325,420)
+        ],
+        pins: [pin(1,210,225,355,225), pin(2,210,370,355,370), pin(3,180,574,180,450)],
+        gems: [gem(242,554,'diamond'), gem(270,554,'diamond'), gem(298,554,'diamond')],
+        particles: [...waterBox(270,168,6,4), ...lavaBox(270,305,6,3)], spikes: [], boulders: []
+      },
+      // Màn 6 — Chốt cầu dẫn nước | Lời giải: Kéo #1 -> #3 (KHÔNG kéo cầu #2)
+      {
+        id: 6, title: 'Chốt Cầu Dẫn', tutorial: 'Giữ nguyên chốt cầu #2 để dẫn nước trượt sang dập hố dung nham!', solution: [1, 3],
+        hero: { x: 110, y: 556, facing: 1 }, exit: { x: 448, y: 546 },
+        walls: [
+          w(70,580,305,580), w(305,580,305,622), w(305,622,405,622), w(405,622,405,580), w(405,580,480,580),
+          w(70,415,70,580), w(480,415,480,580), w(175,440,175,485),
+          w(85,115,190,115), w(85,115,85,250), w(190,115,190,175), w(85,250,185,290), w(312,348,312,430), w(402,295,402,430)
+        ],
+        pins: [pin(1,190,280,190,145), pin(2,185,290,322,320,true), pin(3,175,574,175,455)],
+        gems: [gem(245,556,'coin'), gem(355,546,'diamond'), gem(415,556,'coin')],
+        particles: [...waterBox(138,192,5,5), ...lavaBox(355,598,6,3)], spikes: [], boulders: []
+      },
+      // Màn 7 — Dốc đá lăn + bẫy giả | Lời giải: Kéo #1 -> #2 (KHÔNG kéo #3)
+      {
+        id: 7, title: 'Dốc Đá Lăn', tutorial: '', solution: [1, 2],
+        hero: { x: 110, y: 556, facing: 1 }, exit: { x: 445, y: 546 },
+        walls: [
+          w(70,580,295,580), w(295,580,295,604), w(295,604,365,604), w(365,604,365,580), w(365,580,475,580),
+          w(70,420,70,580), w(475,420,475,580), w(175,425,175,485),
+          w(80,120,210,120), w(80,120,80,195), w(80,195,295,286), w(380,260,380,415),
+          w(205,310,295,310), w(205,310,205,425), w(295,310,295,425)
+        ],
+        pins: [pin(1,165,226,165,110), pin(2,175,574,175,455), pin(3,200,418,325,418,true)],
+        gems: [gem(225,556,'coin'), gem(265,556,'diamond'), gem(395,556,'coin')],
+        particles: [...lavaBox(250,362,5,3)], spikes: [spikes(330,594,48)], boulders: [boulder(122,162,22)]
+      },
+      // Màn 8 — Nước vào trước bảo vệ kim cương | Lời giải: Kéo #1 -> #2 -> #3
+      {
+        id: 8, title: 'Ngăn Tan Chảy', tutorial: '', solution: [1, 2, 3],
+        hero: { x: 105, y: 556, facing: 1 }, exit: { x: 445, y: 546 },
+        walls: [
+          w(70,580,205,580), w(205,580,205,622), w(205,622,335,622), w(335,622,335,580), w(335,580,475,580),
+          w(70,410,70,580), w(475,410,475,580), w(170,420,170,485),
+          w(85,115,205,115), w(85,115,85,250), w(205,115,205,225), w(85,250,235,330),
+          w(335,115,455,115), w(455,115,455,250), w(335,115,335,225), w(455,250,305,330)
+        ],
+        pins: [pin(1,205,225,165,300), pin(2,335,225,375,300), pin(3,170,574,170,455)],
+        gems: [gem(240,572,'diamond'), gem(270,572,'diamond'), gem(300,572,'diamond')],
+        particles: [...waterBox(145,182,6,5), ...lavaBox(395,186,6,4)], spikes: [], boulders: []
+      },
+      // Màn 9 — Song đấu đá & nước + bẫy giả | Lời giải: Kéo #1 -> #2 -> #3 (KHÔNG kéo #4)
+      {
+        id: 9, title: 'Thác Đá & Nước', tutorial: '', solution: [1, 2, 3],
+        hero: { x: 100, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(70,580,175,580), w(175,580,175,604), w(175,604,235,604), w(235,604,235,580), w(235,580,285,580),
+          w(285,580,285,622), w(285,622,385,622), w(385,622,385,580), w(385,580,480,580),
+          w(70,430,70,580), w(480,430,480,580), w(145,440,145,495),
+          w(170,125,240,125), w(170,125,170,355), w(240,125,240,355),
+          w(285,125,385,125), w(285,125,285,355), w(385,125,385,355),
+          w(70,250,145,250), w(70,250,70,365), w(145,250,145,365)
+        ],
+        pins: [pin(1,165,255,265,255), pin(2,280,255,410,255), pin(3,145,574,145,465), pin(4,65,360,165,360,true)],
+        gems: [gem(260,556,'coin'), gem(335,550,'diamond'), gem(410,556,'coin')],
+        particles: [...waterBox(335,190,6,4), ...lavaBox(335,598,6,3), ...lavaBox(108,305,4,3)],
+        spikes: [spikes(205,594,44)], boulders: [boulder(205,195,22)]
+      },
+      // Màn 10 — Tháp 3 tầng ziczac | Lời giải: Kéo #1 -> #2 -> #3 (KHÔNG kéo #4)
+      {
+        id: 10, title: 'Tháp Ba Tầng', tutorial: '', solution: [1, 2, 3],
+        hero: { x: 110, y: 186, facing: 1 }, exit: { x: 445, y: 586 },
+        walls: [
+          w(65,85,475,85), w(65,85,65,620), w(475,85,475,620),
+          w(65,210,210,210), w(300,210,355,210), w(175,85,175,135), w(210,85,210,210), w(300,85,300,210),
+          w(355,85,355,535), w(435,85,435,535),
+          w(175,405,210,405), w(210,405,210,445), w(210,445,300,445), w(300,445,300,405), w(300,405,355,405),
+          w(65,620,365,620), w(365,620,365,644), w(365,644,425,644), w(425,644,425,620), w(425,620,475,620),
+          w(65,360,118,360), w(65,360,65,455), w(118,360,118,455)
+        ],
+        pins: [pin(1,350,205,460,205), pin(2,205,200,325,200), pin(3,175,204,175,110), pin(4,60,450,145,450,true)],
+        gems: [gem(255,375,'diamond'), gem(165,596,'coin'), gem(310,596,'diamond')],
+        particles: [...waterBox(255,145,5,4), ...lavaBox(255,422,5,3), ...lavaBox(92,404,3,3)],
+        spikes: [spikes(395,634,44)], boulders: [boulder(395,148,22)]
+      },
+      // Màn 11 — Ngã ba đổi dòng | Lời giải: Kéo #2 -> #1 -> #4 (KHÔNG kéo #3)
+      {
+        id: 11, title: 'Ngã Ba Đổi Dòng', tutorial: '', solution: [2, 1, 4],
+        hero: { x: 105, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(70,580,300,580), w(300,580,300,622), w(300,622,405,622), w(405,622,405,580), w(405,580,480,580),
+          w(70,430,70,580), w(480,430,480,580), w(165,430,165,495),
+          w(220,95,320,95), w(220,95,220,195), w(320,95,320,195),
+          w(270,240,210,310), w(270,240,330,310), w(180,210,130,300), w(360,210,410,320), w(410,320,410,420), w(330,310,330,420)
+        ],
+        pins: [pin(1,215,190,345,190), pin(2,325,290,430,290), pin(3,215,290,110,290,true), pin(4,165,574,165,465)],
+        gems: [gem(235,556,'coin'), gem(352,548,'diamond'), gem(415,556,'coin')],
+        particles: [...waterBox(270,142,6,4), ...lavaBox(352,598,6,3)], spikes: [], boulders: []
+      },
+      // Màn 12 — Cầu sinh tử | Lời giải: Kéo #1 -> #2 (KHÔNG kéo cầu #3)
+      {
+        id: 12, title: 'Cầu Sinh Tử', tutorial: '', solution: [1, 2],
+        hero: { x: 105, y: 366, facing: 1 }, exit: { x: 448, y: 376 },
+        walls: [
+          w(70,390,205,390), w(70,250,70,390), w(165,260,165,315),
+          w(205,390,205,590), w(205,590,335,590), w(335,590,335,410),
+          w(335,410,345,410), w(345,410,345,452), w(345,452,420,452), w(420,452,420,410), w(420,410,480,410), w(480,260,480,410),
+          w(80,110,185,110), w(80,110,80,240), w(185,110,185,240), w(80,240,185,275)
+        ],
+        pins: [pin(1,185,270,185,150), pin(2,165,384,165,290), pin(3,200,390,345,410,true)],
+        gems: [gem(270,372,'diamond'), gem(382,378,'diamond'), gem(415,386,'coin')],
+        particles: [...waterBox(132,180,5,5), ...lavaBox(382,428,5,3)], spikes: [spikes(270,580,95)], boulders: []
+      },
+      // Màn 13 — Bốn bước chuẩn | Lời giải: Kéo #1 -> #2 -> #4 -> #3
+      {
+        id: 13, title: 'Bốn Bước Chuẩn', tutorial: '', solution: [1, 2, 4, 3],
+        hero: { x: 98, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(65,580,165,580), w(165,580,165,604), w(165,604,225,604), w(225,604,225,580), w(225,580,270,580),
+          w(270,580,270,622), w(270,622,405,622), w(405,622,405,580), w(405,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(135,440,135,495),
+          w(160,120,230,120), w(160,120,160,360), w(230,120,230,360),
+          w(390,110,470,110), w(470,110,470,240), w(390,110,390,200), w(470,240,380,315),
+          w(265,290,340,290), w(265,290,265,405), w(340,290,340,405)
+        ],
+        pins: [pin(1,155,240,255,240), pin(2,390,210,490,245), pin(3,135,574,135,465), pin(4,260,400,368,400)],
+        gems: [gem(284,360,'diamond',true), gem(303,360,'diamond',true), gem(322,360,'diamond',true)],
+        particles: [...waterBox(430,172,6,5), ...lavaBox(338,598,8,3)],
+        spikes: [spikes(195,594,44)], boulders: [boulder(195,178,22)]
+      },
+      // Màn 14 — Hai bẫy ẩn mình | Lời giải: Kéo #1 -> #2 -> #3 (KHÔNG kéo #4 và #5)
+      {
+        id: 14, title: 'Hai Bẫy Ẩn Mình', tutorial: '', solution: [1, 2, 3],
+        hero: { x: 95, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(65,580,165,580), w(165,580,165,622), w(165,622,260,622), w(260,622,260,580), w(260,580,305,580),
+          w(305,580,305,604), w(305,604,365,604), w(365,604,365,580), w(365,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(135,440,135,495),
+          w(165,110,260,110), w(165,110,165,345), w(260,110,260,345),
+          w(300,110,370,110), w(300,110,300,345), w(370,110,370,345),
+          w(65,225,140,225), w(65,225,65,355), w(140,225,140,355),
+          w(395,200,470,200), w(395,200,395,345), w(470,200,470,345)
+        ],
+        pins: [pin(1,295,240,395,240), pin(2,160,240,280,240), pin(3,135,574,135,465), pin(4,60,350,155,350,true), pin(5,390,330,485,330,true)],
+        gems: [gem(212,550,'diamond'), gem(282,556,'coin'), gem(400,556,'diamond')],
+        particles: [...waterBox(212,178,6,4), ...lavaBox(212,598,6,3), ...lavaBox(102,295,4,3)],
+        spikes: [spikes(335,594,44)], boulders: [boulder(335,175,22), boulder(432,272,22)]
+      },
+      // Màn 15 — Cầu hai nhiệm vụ | Lời giải: Kéo #1 -> #2 -> #3 -> #4
+      {
+        id: 15, title: 'Cầu Hai Nhiệm Vụ', tutorial: '', solution: [1, 2, 3, 4],
+        hero: { x: 95, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(65,580,205,580), w(205,580,205,622), w(205,622,300,622), w(300,622,300,580), w(300,580,350,580),
+          w(350,580,350,604), w(350,604,410,604), w(410,604,410,580), w(410,580,480,580),
+          w(65,440,65,580), w(480,440,480,580), w(135,445,135,495),
+          w(75,145,185,145), w(75,145,75,225), w(75,225,185,255),
+          w(205,75,300,75), w(205,75,205,185), w(300,75,300,185),
+          w(415,255,415,505), w(345,320,345,505)
+        ],
+        pins: [pin(1,165,248,165,120), pin(2,185,255,330,285), pin(3,200,180,325,180), pin(4,135,574,135,470)],
+        gems: [gem(252,548,'diamond'), gem(325,556,'coin'), gem(425,556,'diamond')],
+        particles: [...waterBox(252,132,6,4), ...lavaBox(252,598,6,3)],
+        spikes: [spikes(380,594,44)], boulders: [boulder(118,198,22)]
+      },
+      // Màn 16 — Đường vòng bảo vệ | Lời giải: Kéo #1 -> #3 -> #2 -> #4
+      {
+        id: 16, title: 'Đường Vòng Bảo Vệ', tutorial: '', solution: [1, 3, 2, 4],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(65,580,135,580), w(135,580,135,622), w(135,622,260,622), w(260,622,260,580), w(260,580,295,580),
+          w(295,580,295,604), w(295,604,355,604), w(355,604,355,580), w(355,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(132,445,132,495),
+          w(75,115,160,115), w(75,115,75,225), w(160,115,160,200), w(75,225,155,278), w(125,295,125,420),
+          w(185,295,260,295), w(185,295,185,395), w(260,295,260,395),
+          w(290,115,360,115), w(290,115,290,360), w(360,115,360,360)
+        ],
+        pins: [pin(1,155,205,80,250), pin(2,180,390,285,390), pin(3,285,235,385,235), pin(4,132,574,132,465)],
+        gems: [gem(204,355,'diamond',true), gem(223,355,'diamond',true), gem(242,355,'diamond',true)],
+        particles: [...waterBox(118,172,6,5), ...lavaBox(198,598,7,3)],
+        spikes: [spikes(325,594,44)], boulders: [boulder(325,175,22)]
+      },
+      // Màn 17 — Đường ziczac | Lời giải: Kéo #1 -> #2 -> #3 (KHÔNG kéo #4)
+      {
+        id: 17, title: 'Đường Ziczac', tutorial: '', solution: [1, 2, 3],
+        hero: { x: 102, y: 201, facing: 1 }, exit: { x: 440, y: 576 },
+        walls: [
+          w(65,95,475,95), w(65,95,65,610), w(475,95,475,610),
+          w(65,225,395,225), w(160,95,160,155),
+          w(145,415,215,415), w(215,415,215,455), w(215,455,305,455), w(305,455,305,415), w(305,415,475,415),
+          w(215,225,215,345), w(305,225,305,345), w(215,455,215,535), w(285,455,285,535), w(345,415,345,515), w(420,415,420,515),
+          w(65,610,220,610), w(220,610,220,634), w(220,634,280,634), w(280,634,280,610), w(280,610,475,610)
+        ],
+        pins: [pin(1,210,340,330,340), pin(2,210,530,310,530), pin(3,160,219,160,125), pin(4,340,510,445,510,true)],
+        gems: [gem(260,386,'diamond'), gem(165,586,'coin'), gem(345,586,'diamond')],
+        particles: [...waterBox(260,285,5,4), ...lavaBox(260,432,5,3), ...lavaBox(382,465,4,3)],
+        spikes: [spikes(250,624,44)], boulders: [boulder(250,492,21)]
+      },
+      // Màn 18 — Cầu đổi hướng | Lời giải: Kéo #2 -> #4 -> #5 (KHÔNG kéo #1 và #3)
+      {
+        id: 18, title: 'Cầu Đổi Hướng', tutorial: '', solution: [2, 4, 5],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 452, y: 546 },
+        walls: [
+          w(65,580,145,580), w(145,580,145,622), w(145,622,235,622), w(235,622,235,580), w(235,580,295,580),
+          w(295,580,295,604), w(295,604,355,604), w(355,604,355,580), w(355,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(128,445,128,495),
+          w(75,110,155,110), w(75,110,75,215), w(155,110,155,215),
+          w(355,105,445,105), w(355,105,355,200), w(445,105,445,240), w(445,240,355,265),
+          w(145,270,145,415), w(290,320,360,320), w(290,320,290,490), w(360,320,360,490)
+        ],
+        pins: [pin(1,70,210,175,210,true), pin(2,355,210,460,238), pin(3,355,265,195,315,true), pin(4,285,425,385,425), pin(5,128,574,128,465)],
+        gems: [gem(190,548,'diamond'), gem(265,556,'coin'), gem(395,556,'diamond')],
+        particles: [...lavaBox(115,162,4,3), ...waterBox(400,165,5,5), ...lavaBox(190,598,5,3)],
+        spikes: [spikes(325,594,44)], boulders: [boulder(325,378,22)]
+      },
+      // Màn 19 — Biển dung nham kép | Lời giải: Kéo #1 -> #2 -> #3 -> #4 (KHÔNG kéo #5)
+      {
+        id: 19, title: 'Biển Dung Nham', tutorial: '', solution: [1, 2, 3, 4],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 455, y: 546 },
+        walls: [
+          w(65,580,155,580), w(155,580,155,624), w(155,624,325,624), w(325,624,325,580), w(325,580,355,580),
+          w(355,580,355,604), w(355,604,415,604), w(415,604,415,580), w(415,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(132,445,132,495),
+          w(155,105,325,105), w(155,105,155,225), w(240,105,240,225), w(325,105,325,225),
+          w(350,220,420,220), w(350,220,350,450), w(420,220,420,450),
+          w(65,260,140,260), w(65,260,65,375), w(140,260,140,375)
+        ],
+        pins: [pin(1,232,220,142,220), pin(2,248,220,342,220), pin(3,345,340,445,340), pin(4,132,574,132,465), pin(5,60,370,155,370,true)],
+        gems: [gem(200,548,'diamond'), gem(280,548,'diamond'), gem(428,556,'coin')],
+        particles: [...waterBox(198,165,6,4), ...waterBox(282,165,6,4), ...lavaBox(240,600,11,3), ...lavaBox(102,315,4,3)],
+        spikes: [spikes(385,594,44)], boulders: [boulder(385,285,22)]
+      },
+      // Màn 20 — Hộp kho báu kín | Lời giải: Kéo #1 -> #2 -> #4 -> #3
+      {
+        id: 20, title: 'Hộp Kho Báu', tutorial: '', solution: [1, 2, 4, 3],
+        hero: { x: 112, y: 396, facing: 1 }, exit: { x: 445, y: 576 },
+        walls: [
+          w(70,420,210,420), w(70,300,70,420), w(210,300,210,345), w(330,300,330,425),
+          w(330,100,445,100), w(445,100,445,205), w(330,100,330,190), w(445,205,320,270),
+          w(95,100,210,100), w(95,100,95,205), w(210,100,210,190), w(95,205,220,270),
+          w(70,610,475,610), w(70,420,70,610), w(475,420,475,610)
+        ],
+        pins: [pin(1,325,195,455,215), pin(2,215,195,85,215), pin(3,205,425,355,425), pin(4,210,414,210,320)],
+        gems: [gem(240,386,'diamond',true), gem(270,386,'diamond',true), gem(300,386,'diamond',true)],
+        particles: [...waterBox(388,156,6,5), ...lavaBox(152,160,5,4)], spikes: [], boulders: []
+      },
+      // Màn 21 — Cầu treo kho báu | Lời giải: Kéo #1 -> #2 -> #3 -> #4 (KHÔNG kéo #5)
+      {
+        id: 21, title: 'Cầu Treo Kho Báu', tutorial: '', solution: [1, 2, 3, 4],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 460, y: 546 },
+        walls: [
+          w(65,580,165,580), w(165,580,165,604), w(165,604,225,604), w(225,604,225,580), w(225,580,340,580),
+          w(340,580,340,622), w(340,622,430,622), w(430,622,430,580), w(430,580,485,580),
+          w(65,430,65,580), w(485,430,485,580), w(132,445,132,495),
+          w(75,100,175,100), w(75,100,75,200), w(175,100,175,175), w(75,200,180,250),
+          w(340,275,340,405), w(425,240,425,405),
+          w(160,325,230,325), w(160,325,160,485), w(230,325,230,485),
+          w(65,290,135,290), w(65,290,65,390), w(135,290,135,390)
+        ],
+        pins: [pin(1,175,240,175,120), pin(2,155,435,255,435), pin(3,180,255,335,258), pin(4,132,574,132,465), pin(5,60,385,150,385,true)],
+        gems: [gem(245,239,'diamond',true), gem(275,239,'diamond',true), gem(305,240,'diamond',true)],
+        particles: [...waterBox(125,155,5,5), ...lavaBox(385,598,5,3), ...lavaBox(100,338,4,3)],
+        spikes: [spikes(195,594,44)], boulders: [boulder(195,382,22)]
+      },
+      // Màn 22 — Song thạch trận | Lời giải: Kéo #1 -> #2 -> #3 -> #4 (KHÔNG kéo #5)
+      {
+        id: 22, title: 'Song Thạch Trận', tutorial: '', solution: [1, 2, 3, 4],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 455, y: 546 },
+        walls: [
+          w(65,580,160,580), w(160,580,160,604), w(160,604,218,604), w(218,604,218,580), w(218,580,245,580),
+          w(245,580,245,622), w(245,622,325,622), w(325,622,325,580), w(325,580,350,580),
+          w(350,580,350,604), w(350,604,408,604), w(408,604,408,580), w(408,580,480,580),
+          w(65,430,65,580), w(480,430,480,580), w(132,445,132,495),
+          w(155,115,222,115), w(155,115,155,350), w(222,115,222,350),
+          w(245,115,325,115), w(245,115,245,350), w(325,115,325,350),
+          w(345,115,412,115), w(345,115,345,350), w(412,115,412,350),
+          w(65,250,135,250), w(65,250,65,365), w(135,250,135,365)
+        ],
+        pins: [pin(1,222,232,138,232), pin(2,342,232,435,232), pin(3,242,282,345,282), pin(4,132,574,132,465), pin(5,60,360,150,360,true)],
+        gems: [gem(285,550,'diamond'), gem(336,556,'coin'), gem(422,556,'diamond')],
+        particles: [...waterBox(285,180,5,4), ...lavaBox(285,598,5,3), ...lavaBox(100,305,4,3)],
+        spikes: [spikes(189,594,42), spikes(379,594,42)], boulders: [boulder(189,178,22), boulder(379,178,22)]
+      },
+      // Màn 23 — Giao lộ chữ thập | Lời giải: Kéo #1 -> #3 -> #2 -> #4 (KHÔNG kéo #5)
+      {
+        id: 23, title: 'Giao Lộ Chữ Thập', tutorial: '', solution: [1, 3, 2, 4],
+        hero: { x: 86, y: 556, facing: 1 }, exit: { x: 455, y: 546 },
+        walls: [
+          w(60,580,130,580), w(130,580,130,622), w(130,622,215,622), w(215,622,215,580), w(215,580,350,580),
+          w(350,580,350,604), w(350,604,412,604), w(412,604,412,580), w(412,580,485,580),
+          w(60,430,60,580), w(485,430,485,580), w(112,445,112,495),
+          w(360,100,455,100), w(455,100,455,215), w(360,100,360,175), w(455,215,345,260),
+          w(130,260,130,415), w(200,290,200,415),
+          w(230,85,315,85), w(230,85,230,185), w(315,85,315,185),
+          w(345,320,415,320), w(345,320,345,490), w(415,320,415,490)
+        ],
+        pins: [pin(1,360,245,360,135), pin(2,340,435,440,435), pin(3,345,265,195,265), pin(4,112,574,112,465), pin(5,225,180,335,180,true)],
+        gems: [gem(245,246,'diamond',true), gem(270,246,'diamond',true), gem(295,246,'diamond',true)],
+        particles: [...waterBox(408,162,5,5), ...lavaBox(172,598,5,3), ...lavaBox(272,135,4,3)],
+        spikes: [spikes(381,594,44)], boulders: [boulder(381,380,22)]
+      },
+      // Màn 24 — Ngũ chốt liên hoàn | Lời giải: Kéo #1 -> #2 -> #3 -> #4 -> #5 (KHÔNG kéo #6)
+      {
+        id: 24, title: 'Ngũ Chốt Liên Hoàn', tutorial: '', solution: [1, 2, 3, 4, 5],
+        hero: { x: 92, y: 556, facing: 1 }, exit: { x: 458, y: 546 },
+        walls: [
+          w(65,580,350,580), w(350,580,350,604), w(350,604,412,604), w(412,604,412,580), w(412,580,485,580),
+          w(65,430,65,580), w(485,430,485,580), w(132,445,132,495),
+          w(210,285,210,385), w(330,285,330,385),
+          w(330,95,445,95), w(445,95,445,195), w(330,95,330,185), w(445,195,320,265),
+          w(95,95,210,95), w(95,95,95,195), w(210,95,210,185), w(95,195,220,265),
+          w(348,295,415,295), w(348,295,348,485), w(415,295,415,485),
+          w(65,280,140,280), w(65,280,65,385), w(140,280,140,385)
+        ],
+        pins: [pin(1,325,190,455,212), pin(2,215,190,85,212), pin(3,343,415,440,415), pin(4,205,385,355,385), pin(5,132,574,132,465), pin(6,60,380,155,380,true)],
+        gems: [gem(240,348,'diamond',true), gem(270,348,'diamond',true), gem(300,348,'diamond',true)],
+        particles: [...waterBox(388,150,6,4), ...lavaBox(152,154,5,4), ...lavaBox(102,332,4,3)],
+        spikes: [spikes(381,594,44)], boulders: [boulder(381,355,22)]
+      },
+      // Màn 25 — Đại Thử Thách Cuối | Lời giải: Kéo #1 -> #3 -> #2 -> #4 -> #5 (KHÔNG kéo #6)
+      {
+        id: 25, title: 'Đại Thử Thách Cuối', tutorial: '', solution: [1, 3, 2, 4, 5],
+        hero: { x: 86, y: 556, facing: 1 }, exit: { x: 458, y: 546 },
+        walls: [
+          w(60,580,145,580), w(145,580,145,604), w(145,604,205,604), w(205,604,205,580), w(205,580,230,580),
+          w(230,580,230,624), w(230,624,320,624), w(320,624,320,580), w(320,580,485,580),
+          w(60,440,60,580), w(485,440,485,580), w(122,445,122,495),
+          w(358,95,465,95), w(465,95,465,145), w(465,145,360,192),
+          w(135,205,135,515), w(212,235,212,515),
+          w(225,65,325,65), w(225,65,225,130), w(325,65,325,130),
+          w(340,315,415,315), w(340,315,340,400), w(415,315,415,400),
+          w(395,218,472,218), w(395,218,395,298), w(472,218,472,298)
+        ],
+        pins: [pin(1,374,185,374,95), pin(2,220,128,345,128), pin(3,195,216,355,208), pin(4,335,395,445,395), pin(5,122,574,122,465), pin(6,390,294,485,294,true)],
+        gems: [gem(356,360,'diamond',true), gem(378,360,'diamond',true), gem(400,360,'diamond',true)],
+        particles: [...waterBox(275,98,6,3), ...lavaBox(275,600,6,3), ...lavaBox(434,256,4,3)],
+        spikes: [spikes(175,594,44)], boulders: [boulder(425,136,21)]
+      }
+    ];
+
+    // =========================================================================
+    // 4. PHYSICS & SIMULATION ENGINE (FIXED SUBSTEP dt <= 1/120s)
+    // =========================================================================
+    const GRAVITY = 780, SUBSTEP_MAX = 1 / 120, HERO_RADIUS = 14, HERO_SPEED = 98, PIN_RADIUS = 7;
+    let appState = 'menu', currentLevelIdx = 0, sim = null, gameTime = 0, screenShake = 0, hintTimer = 0, hintPinId = null;
+    let activeDrag = null, hoveredPinId = null, focusedPinIdx = 0;
+    const confetti = [], dustMotes = [];
+    for (let i = 0; i < 36; i++) dustMotes.push({ x: Math.random() * VW, y: Math.random() * VH, r: 1 + Math.random() * 2, vy: -8 - Math.random() * 14, phase: Math.random() * Math.PI * 2 });
+
+    function createSimulation(levelIndex) {
+      const def = LEVELS[levelIndex];
+      const pins = def.pins.map((p, idx) => {
+        const dx = p.x2 - p.x1, dy = p.y2 - p.y1, len = Math.hypot(dx, dy) || 1;
+        return { id: p.id, idx, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, isTrap: Boolean(p.isTrap), dx: dx / len, dy: dy / len, len, pullDist: len + 24, progress: 0, state: 'locked', trail: [] };
+      });
+      return {
+        def, time: 0, status: 'playing', endTimer: 0, loseReason: '',
+        hero: { x: def.hero.x, y: def.hero.y, vx: 0, vy: 0, r: HERO_RADIUS, facing: def.hero.facing || 1, onGround: false, onStone: false, hittingWallTimer: 0, hittingPin: false, mood: 'normal', blinkTimer: 2.5, squashX: 1, squashY: 1, hopCooldown: 0 },
+        exit: { x: def.exit.x, y: def.exit.y, r: 22 },
+        walls: def.walls.slice(), pins,
+        gems: def.gems.map(g => ({ x: g.x, y: g.y, vx: 0, vy: 0, r: 10, kind: g.kind, dynamic: Boolean(g.dynamic), collected: false, melted: false, phase: Math.random() * Math.PI * 2 })),
+        particles: def.particles.map(pt => ({ type: pt.type, x: pt.x, y: pt.y, vx: (Math.random() - 0.5) * 6, vy: 0, r: pt.type === 'water' ? 5.8 : 6.2, cooling: pt.type === 'water' ? 3 : 0, coolAnim: 0, dead: false })),
+        spikes: def.spikes.map(s => ({ x: s.x, y: s.y, width: s.width, height: 15, destroyed: false })),
+        boulders: def.boulders.map(b => ({ x: b.x, y: b.y, vx: 0, vy: 0, r: b.r, rot: 0, settled: false })),
+        steam: [], fxParticles: [], popups: [], score: 0, collectedCount: 0, meltedCount: 0, pullsCount: 0
+      };
+    }
+
+    function closestPointOnSeg(px, py, x1, y1, x2, y2) {
+      const vx = x2 - x1, vy = y2 - y1, lenSq = vx * vx + vy * vy;
+      if (lenSq < 1e-6) return { cx: x1, cy: y1 };
+      let t = ((px - x1) * vx + (py - y1) * vy) / lenSq;
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      return { cx: x1 + vx * t, cy: y1 + vy * t };
+    }
+
+    function getPinActiveSegment(p) {
+      const s = p.pullDist * p.progress;
+      return { x1: p.x1 + p.dx * s, y1: p.y1 + p.dy * s, x2: p.x2 + p.dx * s, y2: p.y2 + p.dy * s };
+    }
+
+    function resolveCircleSeg(body, x1, y1, x2, y2, segR, rest, fric) {
+      const { cx, cy } = closestPointOnSeg(body.x, body.y, x1, y1, x2, y2);
+      const dx = body.x - cx, dy = body.y - cy, minD = body.r + segR, distSq = dx * dx + dy * dy;
+      if (distSq >= minD * minD) return null;
+      let dist = Math.sqrt(distSq), nx, ny;
+      if (dist > 1e-5) { nx = dx / dist; ny = dy / dist; } else { nx = 0; ny = -1; dist = 0; }
+      const pen = minD - dist;
+      body.x += nx * pen; body.y += ny * pen;
+      const vn = body.vx * nx + body.vy * ny;
+      if (vn < 0) {
+        body.vx -= (1 + rest) * vn * nx;
+        body.vy -= (1 + rest) * vn * ny;
+        if (fric > 0) {
+          const tx = -ny, ty = nx, vt = body.vx * tx + body.vy * ty;
+          body.vx -= vt * fric * tx; body.vy -= vt * fric * ty;
+        }
+      }
+      return { nx, ny };
+    }
+
+    function spawnBurst(x, y, color, count, speed = 130) {
+      if (!sim) return;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = speed * (0.35 + Math.random() * 0.75);
+        sim.fxParticles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 35, r: 2.2 + Math.random() * 3, color, life: 0.4 + Math.random() * 0.35, maxLife: 0.75 });
+      }
+    }
+
+    function spawnSteam(x, y, count = 3) {
+      if (!sim) return;
+      for (let i = 0; i < count; i++) {
+        sim.steam.push({ x: x + (Math.random() - 0.5) * 10, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 24, vy: -42 - Math.random() * 44, r: 5 + Math.random() * 6, life: 0.55 + Math.random() * 0.35, maxLife: 0.9 });
+      }
+    }
+
+    function spawnPopup(x, y, text, color) {
+      if (sim) sim.popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+    }
+
+    function spawnConfetti(x, y, count = 65) {
+      const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a78bfa', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4, spd = 160 + Math.random() * 280;
+        confetti.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 40, w: 6 + Math.random() * 5, h: 4 + Math.random() * 4, rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 12, color: colors[i % colors.length], life: 1.8 + Math.random() * 1.2 });
+      }
+    }
+
+    function triggerLose(reason) {
+      if (!sim || sim.status !== 'playing') return;
+      sim.status = 'losing'; sim.endTimer = 0.65; sim.loseReason = reason; sim.hero.mood = 'dead';
+      screenShake = 0.32; spawnBurst(sim.hero.x, sim.hero.y, '#ef4444', 22, 175); SFX.lose();
+    }
+
+    function triggerWin() {
+      if (!sim || sim.status !== 'playing') return;
+      sim.status = 'winning'; sim.endTimer = 0.65; sim.hero.mood = 'happy';
+      spawnConfetti(sim.exit.x, sim.exit.y, 75);
+      if (currentLevelIdx === TOTAL_LEVELS - 1) SFX.grandWin(); else SFX.win();
+    }
+
+    function stepPhysics(dt) {
+      if (!sim) return;
+      sim.time += dt;
+      for (const p of sim.pins) {
+        if (p.state === 'pulling') {
+          p.progress += dt * 3.8;
+          const seg = getPinActiveSegment(p);
+          p.trail.push({ x: seg.x2, y: seg.y2, life: 0.28 });
+          if (p.progress >= 1) { p.progress = 1; p.state = 'removed'; spawnBurst(seg.x2, seg.y2, '#fde68a', 10, 95); }
+        } else if (p.state === 'rebounding') {
+          p.progress -= dt * 4.5;
+          if (p.progress <= 0) { p.progress = 0; p.state = 'locked'; }
+        }
+        for (let i = p.trail.length - 1; i >= 0; i--) { p.trail[i].life -= dt; if (p.trail[i].life <= 0) p.trail.splice(i, 1); }
+      }
+      for (let i = sim.steam.length - 1; i >= 0; i--) { const s = sim.steam[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 11; s.life -= dt; if (s.life <= 0) sim.steam.splice(i, 1); }
+      for (let i = sim.fxParticles.length - 1; i >= 0; i--) { const f = sim.fxParticles[i]; f.vy += 380 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) sim.fxParticles.splice(i, 1); }
+      for (let i = sim.popups.length - 1; i >= 0; i--) { const p = sim.popups[i]; p.y -= 32 * dt; p.life -= dt; if (p.life <= 0) sim.popups.splice(i, 1); }
+
+      if (sim.status === 'winning' || sim.status === 'losing') {
+        sim.endTimer -= dt;
+        if (sim.status === 'winning') {
+          sim.hero.x += (sim.exit.x - sim.hero.x) * Math.min(1, dt * 8);
+          sim.hero.y += (sim.exit.y - sim.hero.y) * Math.min(1, dt * 8);
+        }
+        if (sim.endTimer <= 0) { sim.status = 'done'; finishLevelOverlay(); }
+        return;
+      }
+      if (sim.status !== 'playing') return;
+
+      const steps = Math.max(1, Math.ceil(dt / SUBSTEP_MAX)), subDt = dt / steps;
+      for (let s = 0; s < steps; s++) { if (sim.status !== 'playing') break; stepSubPhysics(subDt); }
+
+      const h = sim.hero;
+      h.squashX += (1 - h.squashX) * Math.min(1, dt * 12);
+      h.squashY += (1 - h.squashY) * Math.min(1, dt * 12);
+      h.blinkTimer -= dt;
+      if (h.blinkTimer <= -0.14) h.blinkTimer = 2.0 + Math.random() * 2.5;
+      if (h.hopCooldown > 0) h.hopCooldown -= dt;
+
+      let nearDanger = false;
+      for (const pt of sim.particles) { if (!pt.dead && pt.type === 'lava' && Math.hypot(pt.x - h.x, pt.y - h.y) < 115) { nearDanger = true; break; } }
+      if (!nearDanger) for (const sp of sim.spikes) { if (!sp.destroyed && Math.hypot(sp.x - h.x, sp.y - h.y) < 110) { nearDanger = true; break; } }
+      h.mood = nearDanger ? 'scared' : (Math.hypot(sim.exit.x - h.x, sim.exit.y - h.y) < 135 ? 'happy' : 'normal');
+    }
+
+    function stepSubPhysics(dt) {
+      const activePins = [];
+      for (const p of sim.pins) if (p.state !== 'removed') activePins.push({ pin: p, seg: getPinActiveSegment(p) });
+
+      const pts = sim.particles;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]; if (p.dead) continue;
+        p.vy += GRAVITY * dt;
+        if (p.type === 'lava') {
+          p.vx *= 0.992;
+          if (Math.random() < 0.004 && sim.fxParticles.length < 90) sim.fxParticles.push({ x: p.x, y: p.y - 3, vx: (Math.random() - 0.5) * 20, vy: -45 - Math.random() * 35, r: 1.6, color: '#fbbf24', life: 0.35, maxLife: 0.35 });
+        } else if (p.type === 'stone') {
+          if (p.coolAnim > 0) p.coolAnim = Math.max(0, p.coolAnim - dt * 1.4);
+          p.vx *= 0.91;
+        }
+        const spSq = p.vx * p.vx + p.vy * p.vy;
+        if (spSq > 660 * 660) { const sc = 660 / Math.sqrt(spSq); p.vx *= sc; p.vy *= sc; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i]; if (a.dead) continue;
+        for (let j = i + 1; j < pts.length; j++) {
+          const b = pts[j]; if (b.dead) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, reactDist = a.r + b.r + 3.5, distSq = dx * dx + dy * dy;
+          if (distSq > reactDist * reactDist) continue;
+
+          if ((a.type === 'water' && b.type === 'lava') || (a.type === 'lava' && b.type === 'water')) {
+            const wP = a.type === 'water' ? a : b, lP = a.type === 'lava' ? a : b;
+            lP.type = 'stone'; lP.r = 7.6; lP.vx *= 0.15; lP.vy *= 0.15; lP.coolAnim = 1.0;
+            spawnSteam(lP.x, lP.y - 4, 3); SFX.sizzle(sim.time);
+            if (Math.random() < 0.12 && sim.popups.length < 6) spawnPopup(lP.x, lP.y - 14, 'XÈO!', '#e2e8f0');
+            wP.cooling -= 1;
+            if (wP.cooling <= 0) { wP.dead = true; spawnSteam(wP.x, wP.y, 2); continue; }
+          }
+
+          const minD = a.r + b.r + (a.type === 'water' && b.type === 'water' ? 0.8 : 0.2);
+          if (distSq >= minD * minD) continue;
+          const dist = Math.sqrt(distSq) || 0.01, nx = dx / dist, ny = dy / dist, sep = (minD - dist) * 0.5;
+          a.x -= nx * sep; a.y -= ny * sep; b.x += nx * sep; b.y += ny * sep;
+          const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (vn < 0) {
+            const rest = (a.type === 'stone' || b.type === 'stone') ? 0.04 : 0.22, imp = -(1 + rest) * vn * 0.5;
+            a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
+          }
+          if (a.type === 'water' && b.type === 'water') { a.vx -= nx * 18 * dt; b.vx += nx * 18 * dt; }
+        }
+      }
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]; if (p.dead) continue;
+        const rest = p.type === 'water' ? 0.16 : (p.type === 'lava' ? 0.06 : 0.02);
+        const fric = p.type === 'stone' ? 0.3 : (p.type === 'lava' ? 0.06 : 0.01);
+        for (const wl of sim.walls) {
+          const hit = resolveCircleSeg(p, wl.x1, wl.y1, wl.x2, wl.y2, wl.r, rest, fric);
+          if (hit && p.type === 'water' && Math.abs(p.vy) > 150) SFX.splash(sim.time);
+        }
+        for (const ap of activePins) resolveCircleSeg(p, ap.seg.x1, ap.seg.y1, ap.seg.x2, ap.seg.y2, PIN_RADIUS, rest, fric);
+        if (p.y > VH + 80) p.dead = true;
+      }
+
+      for (const b of sim.boulders) {
+        b.vy += GRAVITY * dt;
+        const spSq = b.vx * b.vx + b.vy * b.vy;
+        if (spSq > 680 * 680) { const sc = 680 / Math.sqrt(spSq); b.vx *= sc; b.vy *= sc; }
+        b.x += b.vx * dt; b.y += b.vy * dt; b.rot += (b.vx / b.r) * dt;
+        for (const wl of sim.walls) resolveCircleSeg(b, wl.x1, wl.y1, wl.x2, wl.y2, wl.r, 0.12, 0.04);
+        for (const ap of activePins) resolveCircleSeg(b, ap.seg.x1, ap.seg.y1, ap.seg.x2, ap.seg.y2, PIN_RADIUS, 0.12, 0.04);
+        for (const p of pts) {
+          if (p.dead) continue;
+          const dx = p.x - b.x, dy = p.y - b.y, minD = p.r + b.r, dSq = dx * dx + dy * dy;
+          if (dSq < minD * minD) { const d = Math.sqrt(dSq) || 0.1, nx = dx / d, ny = dy / d; p.x += nx * (minD - d); p.y += ny * (minD - d); p.vx += nx * 60 * dt; }
+        }
+        for (const sp of sim.spikes) {
+          if (sp.destroyed) continue;
+          const hw = sp.width * 0.5, cx = Math.max(sp.x - hw, Math.min(sp.x + hw, b.x)), cy = Math.max(sp.y - sp.height, Math.min(sp.y, b.y));
+          if (Math.hypot(b.x - cx, b.y - cy) < b.r + 3) {
+            sp.destroyed = true; b.vy *= 0.35; b.vx *= 0.65; screenShake = 0.25; SFX.smash();
+            spawnBurst(sp.x, sp.y - 6, '#94a3b8', 18, 175); spawnBurst(sp.x, sp.y - 6, '#f87171', 8, 120);
+            spawnPopup(sp.x, sp.y - 24, 'NÁT BẪY!', '#fde047');
+          }
+        }
+        b.settled = (Math.hypot(b.vx, b.vy) < 42);
+      }
+
+      for (const g of sim.gems) {
+        if (g.collected || g.melted) continue;
+        if (g.dynamic) {
+          g.vy += GRAVITY * dt; g.vx *= 0.92; g.x += g.vx * dt; g.y += g.vy * dt;
+          for (const wl of sim.walls) resolveCircleSeg(g, wl.x1, wl.y1, wl.x2, wl.y2, wl.r, 0.06, 0.65);
+          for (const ap of activePins) resolveCircleSeg(g, ap.seg.x1, ap.seg.y1, ap.seg.x2, ap.seg.y2, PIN_RADIUS, 0.04, 0.88);
+          for (const p of pts) {
+            if (p.dead || p.type !== 'stone') continue;
+            const dx = g.x - p.x, dy = g.y - p.y, minD = g.r + p.r;
+            if (dx * dx + dy * dy < minD * minD) {
+              const d = Math.sqrt(dx * dx + dy * dy) || 0.1, nx = dx / d, ny = dy / d;
+              g.x += nx * (minD - d); g.y += ny * (minD - d);
+              if (ny < -0.4 && g.vy > 0) g.vy = 0;
+            }
+          }
+        }
+        for (const p of pts) {
+          if (p.dead || p.type !== 'lava') continue;
+          if (Math.hypot(p.x - g.x, p.y - g.y) < g.r + p.r + 3) {
+            g.melted = true; sim.meltedCount += 1; SFX.melt();
+            spawnBurst(g.x, g.y, '#fb923c', 12, 110); spawnPopup(g.x, g.y - 16, 'TAN CHẢY!', '#fb923c'); break;
+          }
+        }
+      }
+
+      const h = sim.hero, prevVy = h.vy;
+      h.vy += GRAVITY * dt;
+      if (h.onGround && Math.abs(sim.exit.y - h.y) < 72 && Math.abs(sim.exit.x - h.x) > 10 && !h.hittingPin) h.facing = sim.exit.x > h.x ? 1 : -1;
+      if (h.onGround) h.vx += (h.facing * HERO_SPEED - h.vx) * Math.min(1, dt * 16);
+      else h.vx += (h.facing * HERO_SPEED * 0.55 - h.vx) * Math.min(1, dt * 3);
+      h.x += h.vx * dt; h.y += h.vy * dt;
+
+      let groundedNow = false, onStoneNow = false, hitWallHoriz = false, hitPinHoriz = false;
+      for (const wl of sim.walls) {
+        const hit = resolveCircleSeg(h, wl.x1, wl.y1, wl.x2, wl.y2, wl.r, 0.0, 0.0);
+        if (hit) {
+          if (hit.ny < -0.45) {
+            groundedNow = true;
+            if (prevVy > 220) { h.squashX = 1.25; h.squashY = 0.78; spawnBurst(h.x, h.y + h.r, '#cbd5e1', 5, 65); }
+          }
+          const topY = Math.min(wl.y1, wl.y2);
+          const isLowPitLip = (h.y - topY < 26) && (hit.nx * h.facing < 0);
+          if ((hit.ny < -0.15 && hit.ny > -0.65 && hit.nx * h.facing < 0) || (isLowPitLip && Math.abs(hit.nx) > 0.5)) {
+            if (h.hopCooldown <= 0) { h.vy = Math.min(h.vy, -195); h.hopCooldown = 0.16; }
+          } else if (Math.abs(hit.nx) > 0.72 && Math.abs(hit.ny) <= 0.15 && hit.nx * h.facing < 0) {
+            hitWallHoriz = true;
+          }
+        }
+      }
+      for (const ap of activePins) {
+        const hit = resolveCircleSeg(h, ap.seg.x1, ap.seg.y1, ap.seg.x2, ap.seg.y2, PIN_RADIUS, 0.0, 0.0);
+        if (hit) {
+          if (hit.ny < -0.45) groundedNow = true;
+          if (Math.abs(hit.nx) > 0.65 && hit.nx * h.facing < 0) hitPinHoriz = true;
+        }
+      }
+      for (const p of pts) {
+        if (p.dead) continue;
+        const dx = h.x - p.x, dy = h.y - p.y, minD = h.r + p.r, dSq = dx * dx + dy * dy;
+        if (dSq >= minD * minD) continue;
+        if (p.type === 'lava') { triggerLose('Chạm dung nham nóng chảy!'); return; }
+        if (p.type === 'stone') {
+          const d = Math.sqrt(dSq) || 0.1, nx = dx / d, ny = dy / d, pen = minD - d;
+          onStoneNow = true;
+          if (h.y <= p.y + 8) {
+            h.x += nx * pen * 0.85; h.y += ny * pen * 0.92; p.x -= nx * pen * 0.08;
+            if (ny < -0.35) { groundedNow = true; if (h.vy > 0) h.vy = 0; }
+            if (Math.abs(nx) > 0.5 && nx * h.facing < 0 && h.y > p.y - 10) h.vy = Math.min(h.vy, -110);
+          } else { p.x -= nx * pen * 0.5; h.x += nx * pen * 0.5; }
+        } else if (p.type === 'water') {
+          const d = Math.sqrt(dSq) || 0.1, nx = dx / d, ny = dy / d;
+          p.x -= nx * (minD - d) * 0.65; p.y -= ny * (minD - d) * 0.65;
+        }
+      }
+      for (const b of sim.boulders) {
+        const dx = h.x - b.x, dy = h.y - b.y, minD = h.r + b.r, dSq = dx * dx + dy * dy;
+        if (dSq >= minD * minD) continue;
+        if (!b.settled && b.vy > 165 && b.y < h.y - 4) { triggerLose('Bị đá tảng rơi trúng!'); return; }
+        const d = Math.sqrt(dSq) || 0.1, nx = dx / d, ny = dy / d, pen = minD - d;
+        h.x += nx * pen; h.y += ny * pen;
+        if (ny < -0.4) { groundedNow = true; if (h.vy > 0) h.vy = 0; }
+        if (b.settled && Math.abs(nx) > 0.5 && nx * h.facing < 0 && h.hopCooldown <= 0) { h.vy = -245; h.hopCooldown = 0.28; groundedNow = false; }
+      }
+
+      h.onGround = groundedNow; h.onStone = onStoneNow; h.hittingPin = hitPinHoriz;
+      if (hitWallHoriz && !hitPinHoriz) {
+        h.hittingWallTimer += dt;
+        if (h.hittingWallTimer > 0.12) { h.facing *= -1; h.hittingWallTimer = 0; }
+      } else h.hittingWallTimer = 0;
+
+      for (const sp of sim.spikes) {
+        if (sp.destroyed) continue;
+        const hw = sp.width * 0.5 - 3, cx = Math.max(sp.x - hw, Math.min(sp.x + hw, h.x)), cy = Math.max(sp.y - sp.height + 2, Math.min(sp.y, h.y));
+        if (Math.hypot(h.x - cx, h.y - cy) < h.r - 1) { triggerLose('Dính bẫy gai nhọn!'); return; }
+      }
+      for (const g of sim.gems) {
+        if (g.collected || g.melted) continue;
+        if (Math.hypot(h.x - g.x, h.y - g.y) < h.r + g.r + 7) {
+          g.collected = true; sim.collectedCount += 1; sim.score += 100; SFX.gem();
+          spawnBurst(g.x, g.y, g.kind === 'diamond' ? '#38bdf8' : '#fbbf24', 14, 130);
+          spawnPopup(g.x, g.y - 16, '+100', '#fde047'); updateGameplayHUD();
+        }
+      }
+      if (h.y > VH + 55) { triggerLose('Rơi ra ngoài vực sâu!'); return; }
+      if (Math.hypot(h.x - sim.exit.x, h.y - sim.exit.y) < h.r + sim.exit.r + 2) triggerWin();
+    }
+
+    // =========================================================================
+    // 5. RESPONSIVE CANVAS RENDERER
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas'), ctx = canvas.getContext('2d');
+    const safeProbeEl = document.getElementById('safe-probe'), hudEl = document.getElementById('hud');
+    let viewW = 1, viewH = 1, dpr = 1, safeTopPx = 56, playTransform = { scale: 1, ox: 0, oy: 60 };
+
+    function measureSafeTop() {
+      const probeH = parseFloat(getComputedStyle(safeProbeEl).height) || 0;
+      safeTopPx = Math.max(56, Math.ceil(probeH));
+      hudEl.style.top = safeTopPx + 'px';
+    }
+
+    function resizeCanvas() {
+      measureSafeTop();
+      viewW = Math.max(1, window.innerWidth); viewH = Math.max(1, window.innerHeight);
+      dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+      canvas.width = Math.floor(viewW * dpr); canvas.height = Math.floor(viewH * dpr);
+      const topReserved = safeTopPx + 58, availW = Math.max(120, viewW - 16), availH = Math.max(180, viewH - topReserved - 14);
+      const scale = Math.min(availW / VW, availH / VH);
+      playTransform = { scale, ox: (viewW - VW * scale) * 0.5, oy: topReserved + (availH - VH * scale) * 0.5 };
+    }
+
+    const screenToVirtual = (sx, sy) => ({ x: (sx - playTransform.ox) / playTransform.scale, y: (sy - playTransform.oy) / playTransform.scale });
+
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath(); ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath();
+    }
+
+    function drawTempleBackdrop() {
+      const g = ctx.createLinearGradient(0, 0, 0, viewH);
+      g.addColorStop(0, '#090e1d'); g.addColorStop(0.55, '#111932'); g.addColorStop(1, '#080b16');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+      const cw = Math.max(40, viewW * 0.07);
+      ctx.fillRect(viewW * 0.06, 0, cw, viewH); ctx.fillRect(viewW * 0.94 - cw, 0, cw, viewH);
+      const fl = 0.85 + Math.sin(gameTime * 9.5) * 0.1 + Math.cos(gameTime * 15.2) * 0.05;
+      for (const [tx, ty] of [[viewW * 0.11, viewH * 0.34], [viewW * 0.89, viewH * 0.34], [viewW * 0.11, viewH * 0.72], [viewW * 0.89, viewH * 0.72]]) {
+        const rg = ctx.createRadialGradient(tx, ty, 2, tx, ty, 95 * fl);
+        rg.addColorStop(0, 'rgba(251, 146, 60, 0.22)'); rg.addColorStop(0.5, 'rgba(245, 158, 11, 0.08)'); rg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(tx, ty, 95 * fl, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawChamberFrame() {
+      const g = ctx.createLinearGradient(0, 45, 0, VH - 45);
+      g.addColorStop(0, 'rgba(22, 32, 56, 0.82)'); g.addColorStop(1, 'rgba(13, 19, 36, 0.9)');
+      ctx.fillStyle = g; roundRectPath(34, 48, VW - 68, VH - 84, 24); ctx.fill();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.16)'; ctx.lineWidth = 2; roundRectPath(34, 48, VW - 68, VH - 84, 24); ctx.stroke();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.04)'; ctx.lineWidth = 1;
+      for (let y = 90; y < VH - 60; y += 44) { ctx.beginPath(); ctx.moveTo(46, y); ctx.lineTo(VW - 46, y); ctx.stroke(); }
+    }
+
+    function drawStoneWall(wl) {
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)'; ctx.lineWidth = wl.r * 2 + 4; ctx.beginPath(); ctx.moveTo(wl.x1, wl.y1 + 3); ctx.lineTo(wl.x2, wl.y2 + 3); ctx.stroke();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = wl.r * 2; ctx.beginPath(); ctx.moveTo(wl.x1, wl.y1); ctx.lineTo(wl.x2, wl.y2); ctx.stroke();
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = wl.r * 1.4; ctx.beginPath(); ctx.moveTo(wl.x1, wl.y1 - 1); ctx.lineTo(wl.x2, wl.y2 - 1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(203,213,225,0.25)'; ctx.lineWidth = wl.r * 0.45; ctx.beginPath(); ctx.moveTo(wl.x1, wl.y1 - wl.r * 0.42); ctx.lineTo(wl.x2, wl.y2 - wl.r * 0.42); ctx.stroke();
+    }
+
+    function drawExitPortal(exit) {
+      const pulse = 1 + Math.sin(gameTime * 4) * 0.06;
+      const rg = ctx.createRadialGradient(exit.x, exit.y, 4, exit.x, exit.y, 46 * pulse);
+      rg.addColorStop(0, 'rgba(52, 211, 153, 0.72)'); rg.addColorStop(0.5, 'rgba(16, 185, 129, 0.25)'); rg.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(exit.x, exit.y, 46 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#475569'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(exit.x, exit.y - 2, 21, Math.PI, 0); ctx.lineTo(exit.x + 21, exit.y + 22); ctx.lineTo(exit.x - 21, exit.y + 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const cg = ctx.createLinearGradient(exit.x, exit.y - 20, exit.x, exit.y + 20);
+      cg.addColorStop(0, '#a7f3d0'); cg.addColorStop(0.5, '#10b981'); cg.addColorStop(1, '#065f46');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(exit.x, exit.y - 1, 15, Math.PI, 0); ctx.lineTo(exit.x + 15, exit.y + 20); ctx.lineTo(exit.x - 15, exit.y + 20); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.translate(exit.x, exit.y + 2); ctx.rotate(gameTime * 2.2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+
+    function drawSpikes(sp) {
+      if (sp.destroyed) return;
+      const cnt = Math.max(3, Math.floor(sp.width / 11)), step = sp.width / cnt, x0 = sp.x - sp.width * 0.5;
+      for (let i = 0; i < cnt; i++) {
+        const sx = x0 + i * step, g = ctx.createLinearGradient(sx, sp.y - sp.height, sx, sp.y);
+        g.addColorStop(0, '#fca5a5'); g.addColorStop(0.35, '#cbd5e1'); g.addColorStop(1, '#475569');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx + 1, sp.y); ctx.lineTo(sx + step * 0.5, sp.y - sp.height); ctx.lineTo(sx + step - 1, sp.y); ctx.closePath();
+        ctx.fill(); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+
+    function drawBoulder(b) {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      const rg = ctx.createRadialGradient(-b.r * 0.3, -b.r * 0.3, 2, 0, 0, b.r);
+      rg.addColorStop(0, '#94a3b8'); rg.addColorStop(0.65, '#475569'); rg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = rg; ctx.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2, rad = b.r * (i % 2 === 0 ? 1.0 : 0.91);
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(15,23,42,0.5)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-b.r * 0.4, -b.r * 0.2); ctx.lineTo(0, b.r * 0.1); ctx.lineTo(b.r * 0.35, -b.r * 0.15); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGem(g) {
+      if (g.collected || g.melted) return;
+      const bob = Math.sin(gameTime * 4 + g.phase) * 2.5;
+      ctx.save(); ctx.translate(g.x, g.y + (g.dynamic ? 0 : bob));
+      if (g.kind === 'diamond') {
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 10;
+        const gr = ctx.createLinearGradient(0, -11, 0, 11); gr.addColorStop(0, '#e0f2fe'); gr.addColorStop(0.5, '#38bdf8'); gr.addColorStop(1, '#0284c7');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(10, -2); ctx.lineTo(0, 11); ctx.lineTo(-10, -2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2; ctx.stroke();
+      } else {
+        ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 9;
+        const gr = ctx.createRadialGradient(-3, -3, 1, 0, 0, 10); gr.addColorStop(0, '#fef08a'); gr.addColorStop(0.65, '#f59e0b'); gr.addColorStop(1, '#b45309');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = '#fef9c3'; ctx.fillRect(-1.5, -4, 3, 8);
+      }
+      ctx.restore();
+    }
+
+    function drawParticles(pts) {
+      for (const p of pts) {
+        if (p.dead || p.type !== 'stone') continue;
+        ctx.fillStyle = p.coolAnim > 0.2 ? '#78716c' : '#64748b';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(p.x - 1.5, p.y - 1.5, p.r * 0.45, 0, Math.PI * 2); ctx.fill();
+        if (p.coolAnim > 0.05) { ctx.fillStyle = `rgba(251,146,60,${p.coolAnim * 0.65})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.55, 0, Math.PI * 2); ctx.fill(); }
+      }
+      for (const p of pts) {
+        if (p.dead || p.type !== 'water') continue;
+        ctx.fillStyle = 'rgba(56,189,248,0.35)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 2.4, 0, Math.PI * 2); ctx.fill();
+        const wg = ctx.createRadialGradient(p.x - 1.8, p.y - 1.8, 0.8, p.x, p.y, p.r);
+        wg.addColorStop(0, '#bae6fd'); wg.addColorStop(0.6, '#0ea5e9'); wg.addColorStop(1, '#0369a1');
+        ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const p of pts) {
+        if (p.dead || p.type !== 'lava') continue;
+        ctx.fillStyle = 'rgba(249,115,22,0.34)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2); ctx.fill();
+        const lg = ctx.createRadialGradient(p.x - 1, p.y - 1, 0.8, p.x, p.y, p.r);
+        lg.addColorStop(0, '#fef08a'); lg.addColorStop(0.45, '#f97316'); lg.addColorStop(1, '#dc2626');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawPins(pins) {
+      for (let i = 0; i < pins.length; i++) {
+        const p = pins[i]; if (p.state === 'removed') continue;
+        for (const tr of p.trail) {
+          const a = Math.max(0, tr.life / 0.28);
+          ctx.fillStyle = `rgba(253,224,71,${a * 0.55})`; ctx.beginPath(); ctx.arc(tr.x, tr.y, 10 * a, 0, Math.PI * 2); ctx.fill();
+        }
+        const seg = getPinActiveSegment(p), isHov = hoveredPinId === p.id, isKb = appState === 'playing' && focusedPinIdx === i, isHint = hintTimer > 0 && hintPinId === p.id;
+        ctx.fillStyle = 'rgba(251,191,36,0.16)'; ctx.beginPath(); ctx.arc(p.x1, p.y1, 9, 0, Math.PI * 2); ctx.fill();
+        if (isHint || isKb || isHov) {
+          const pulse = 1 + Math.sin(gameTime * 8) * 0.14;
+          ctx.strokeStyle = isHint ? '#34d399' : (isKb ? '#38bdf8' : '#fde047'); ctx.lineWidth = isHint ? 4 : 3;
+          ctx.beginPath(); ctx.arc(seg.x2, seg.y2, 20 * pulse, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = isHint ? '#6ee7b7' : '#bae6fd'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(seg.x2 + p.dx * 12, seg.y2 + p.dy * 12); ctx.lineTo(seg.x2 + p.dx * 24, seg.y2 + p.dy * 24); ctx.stroke();
+        }
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = PIN_RADIUS * 2 + 2; ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1 + 2.5); ctx.lineTo(seg.x2, seg.y2 + 2.5); ctx.stroke();
+        const rg = ctx.createLinearGradient(seg.x1, seg.y1 - 6, seg.x1, seg.y1 + 6);
+        rg.addColorStop(0, '#fef08a'); rg.addColorStop(0.5, '#f59e0b'); rg.addColorStop(1, '#b45309');
+        ctx.strokeStyle = rg; ctx.lineWidth = PIN_RADIUS * 2; ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(seg.x2, seg.y2, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isHint ? '#34d399' : '#fbbf24'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(seg.x2, seg.y2, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(p.id), seg.x2, seg.y2 + 0.5);
+        if (isHint) { ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillText('KÉO!', seg.x2, seg.y2 - 22); }
+      }
+    }
+
+    function drawHero(h) {
+      const walkBob = (h.onGround && Math.abs(h.vx) > 15 && h.mood !== 'dead') ? -Math.abs(Math.sin(gameTime * 14)) * 2.5 : 0;
+      ctx.save(); ctx.translate(h.x, h.y + walkBob); ctx.scale(h.squashX, h.squashY);
+      const sz = h.r * 2;
+      if (h.mood !== 'dead') {
+        const wave = Math.sin(gameTime * 11) * 3;
+        ctx.fillStyle = '#ef4444'; ctx.beginPath();
+        ctx.moveTo(-h.facing * (h.r - 2), -5); ctx.lineTo(-h.facing * (h.r + 11), -3 + wave);
+        ctx.lineTo(-h.facing * (h.r + 9), 4 + wave); ctx.lineTo(-h.facing * (h.r - 2), 1); ctx.closePath(); ctx.fill();
+      }
+      const bg = ctx.createLinearGradient(0, -h.r, 0, h.r);
+      if (h.mood === 'dead') { bg.addColorStop(0, '#fca5a5'); bg.addColorStop(1, '#dc2626'); }
+      else { bg.addColorStop(0, '#6ee7b7'); bg.addColorStop(0.55, '#10b981'); bg.addColorStop(1, '#047857'); }
+      ctx.fillStyle = bg; roundRectPath(-h.r, -h.r, sz, sz, 9); ctx.fill();
+      ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-h.r + 1, -h.r + 3, sz - 2, 5);
+
+      const lx = Math.max(-2.5, Math.min(2.5, (h.vx / HERO_SPEED) * 2.5 || h.facing * 2.0)), ly = Math.max(-2.2, Math.min(2.2, h.vy / 260));
+      const blink = h.blinkTimer < 0 && h.mood === 'normal', eyeY = -1;
+      for (const ex of [-5.5, 5.5]) {
+        if (h.mood === 'dead') {
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.beginPath();
+          ctx.moveTo(ex - 2.5, eyeY - 2.5); ctx.lineTo(ex + 2.5, eyeY + 2.5);
+          ctx.moveTo(ex + 2.5, eyeY - 2.5); ctx.lineTo(ex - 2.5, eyeY + 2.5); ctx.stroke();
+        } else if (blink) {
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex - 3, eyeY); ctx.lineTo(ex + 3, eyeY); ctx.stroke();
+        } else if (h.mood === 'happy') {
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(ex, eyeY + 1, 3.2, Math.PI, 0); ctx.stroke();
+        } else {
+          const er = h.mood === 'scared' ? 4.4 : 3.7, pr = h.mood === 'scared' ? 1.4 : 2.1;
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, eyeY, er, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(ex + lx, eyeY + ly, pr, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'rgba(244,114,182,0.5)';
+      ctx.beginPath(); ctx.arc(-8.5, 4, 2.2, 0, Math.PI * 2); ctx.arc(8.5, 4, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8; ctx.beginPath();
+      if (h.mood === 'scared') ctx.ellipse(0, 6.5, 3, 2.2, 0, 0, Math.PI * 2);
+      else if (h.mood === 'happy') ctx.arc(0, 4.5, 4.5, 0, Math.PI);
+      else if (h.mood === 'dead') ctx.arc(0, 8, 3.5, Math.PI, 0);
+      else ctx.arc(0, 5, 3, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      if (h.mood === 'scared') {
+        ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(h.r + 3, -6 + ((gameTime * 18) % 8), 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawMenuDemoScene() {
+      drawChamberFrame();
+      const dw = [w(80,520,210,520), w(210,520,210,560), w(210,560,320,560), w(320,560,320,520), w(320,520,460,520), w(80,340,80,520), w(460,340,460,520), w(210,150,320,150), w(210,150,210,350), w(320,150,320,350)];
+      for (const wl of dw) drawStoneWall(wl);
+      drawExitPortal({ x: 420, y: 486, r: 22 });
+      drawGem({ x: 265, y: 492, kind: 'diamond', dynamic: false, collected: false, melted: false, phase: 0 });
+      drawGem({ x: 355, y: 496, kind: 'coin', dynamic: false, collected: false, melted: false, phase: 1.5 });
+      drawHero({ x: 130, y: 496, vx: 30, vy: 0, r: 14, facing: 1, onGround: true, mood: 'happy', blinkTimer: 2, squashX: 1, squashY: 1 });
+    }
+
+    function renderFrame() {
+      ctx.save(); ctx.scale(dpr, dpr);
+      drawTempleBackdrop();
+      const smx = screenShake > 0 ? Math.sin(gameTime * 75) * screenShake * 16 : 0;
+      const smy = screenShake > 0 ? Math.cos(gameTime * 62) * screenShake * 12 : 0;
+      ctx.save(); ctx.translate(playTransform.ox + smx, playTransform.oy + smy); ctx.scale(playTransform.scale, playTransform.scale);
+
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+      for (const m of dustMotes) { ctx.beginPath(); ctx.arc(m.x + Math.sin(gameTime * 1.3 + m.phase) * 8, m.y, m.r, 0, Math.PI * 2); ctx.fill(); }
+
+      if (sim && (appState === 'playing' || appState === 'ended')) {
+        drawChamberFrame(); drawExitPortal(sim.exit);
+        for (const sp of sim.spikes) drawSpikes(sp);
+        drawParticles(sim.particles);
+        for (const g of sim.gems) drawGem(g);
+        for (const b of sim.boulders) drawBoulder(b);
+        for (const wl of sim.walls) drawStoneWall(wl);
+        drawPins(sim.pins); drawHero(sim.hero);
+
+        for (const s of sim.steam) { ctx.fillStyle = `rgba(241,245,249,${Math.max(0, s.life / s.maxLife) * 0.6})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); }
+        for (const f of sim.fxParticles) { ctx.globalAlpha = Math.max(0, f.life / f.maxLife); ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = 1;
+        for (const pop of sim.popups) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, pop.life / 0.35));
+          ctx.font = '900 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+      } else drawMenuDemoScene();
+
+      for (const c of confetti) {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h); ctx.restore();
+      }
+      ctx.restore(); ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. UI MANAGEMENT, INPUT (MOUSE, TOUCH, KEYBOARD) & PAUSE/RESUME
+    // =========================================================================
+    const screenMenu = document.getElementById('screen-menu'), screenLevels = document.getElementById('screen-levels');
+    const modalPause = document.getElementById('modal-pause'), modalEnd = document.getElementById('modal-end');
+    const tutorialBar = document.getElementById('tutorial-bar'), levelGridEl = document.getElementById('level-grid');
+    const btnPlay = document.getElementById('btn-play'), btnLevels = document.getElementById('btn-levels');
+    const btnMenuSound = document.getElementById('btn-menu-sound'), btnHudSound = document.getElementById('btn-hud-sound');
+    const btnHint = document.getElementById('btn-hint'), btnRestart = document.getElementById('btn-restart'), btnPause = document.getElementById('btn-pause');
+    const btnResume = document.getElementById('btn-resume'), btnPauseRestart = document.getElementById('btn-pause-restart');
+    const btnPauseLevels = document.getElementById('btn-pause-levels'), btnPauseMenu = document.getElementById('btn-pause-menu');
+    const btnLevelsBack = document.getElementById('btn-levels-back');
+    const btnEndNext = document.getElementById('btn-end-next'), btnEndReplay = document.getElementById('btn-end-replay'), btnEndMenu = document.getElementById('btn-end-menu');
+    const pauseActionsEl = document.getElementById('pause-actions'), pauseDescEl = document.getElementById('pause-desc');
+
+    let kbSelectedIndex = 0;
+
+    function updateSoundUI() {
+      const effectiveOn = Boolean(ytAudioEnabled && savedData.soundEnabled);
+      const icon = effectiveOn ? '🔊' : '🔇';
+      btnHudSound.textContent = icon;
+      btnMenuSound.textContent = !ytAudioEnabled
+        ? `${icon} ÂM THANH: TẮT (Hệ thống)`
+        : `${icon} ÂM THANH: ${savedData.soundEnabled ? 'BẬT' : 'TẮT'}`;
+    }
+
+    function refreshMenuStats() {
+      document.getElementById('menu-highscore').textContent = String(savedData.highScore);
+      document.getElementById('menu-stars').textContent = `⭐ ${computeTotalStars()} / ${TOTAL_LEVELS * 3}`;
+      btnPlay.textContent = `▶ CHƠI NGAY (Màn ${savedData.unlockedLevel})`;
+      updateSoundUI();
+    }
+
+    function buildLevelGrid() {
+      levelGridEl.innerHTML = '';
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const unlocked = i <= savedData.unlockedLevel, stars = Number(savedData.levelStars[String(i)] || 0);
+        const tile = document.createElement('button');
+        tile.className = `lvl-tile ${unlocked ? 'unlocked' : 'locked'} ${i === savedData.unlockedLevel ? 'current' : ''}`;
+        tile.disabled = !unlocked;
+        tile.innerHTML = `<div class="lvl-num">${i}</div><div class="lvl-stars">${unlocked ? ('★'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔒'}</div>`;
+        tile.addEventListener('click', () => {
+          if (isSystemPaused || !isBootReady || !unlocked) return;
+          unlockAudioOnGesture(); SFX.click(); startLevel(i - 1);
+        });
+        levelGridEl.appendChild(tile);
+      }
+    }
+
+    function updateGameplayHUD() {
+      if (!sim) return;
+      document.getElementById('hud-level').textContent = `Màn ${sim.def.id}/${TOTAL_LEVELS}`;
+      document.getElementById('hud-title').textContent = sim.def.title;
+      document.getElementById('hud-gems').textContent = `${sim.collectedCount}/${sim.gems.length}`;
+      document.getElementById('hud-score').textContent = String(sim.score);
+    }
+
+    function showScreen(name) {
+      appState = name;
+      screenMenu.classList.toggle('is-off', name !== 'menu');
+      screenLevels.classList.toggle('is-off', name !== 'levels');
+      hudEl.classList.toggle('is-off', name !== 'playing');
+      modalEnd.classList.toggle('is-off', name !== 'ended');
+      if (name !== 'playing') tutorialBar.classList.add('is-off');
+      kbSelectedIndex = 0;
+      refreshKeyboardSelectionVisual();
+    }
+
+    function startLevel(index) {
+      currentLevelIdx = Math.max(0, Math.min(TOTAL_LEVELS - 1, index));
+      sim = createSimulation(currentLevelIdx);
+      activeDrag = null; hoveredPinId = null; focusedPinIdx = 0; hintTimer = 0; hintPinId = null;
+      isManualPaused = false; modalPause.classList.add('is-off');
+      updateGameplayHUD();
+      if (sim.def.tutorial) { tutorialBar.textContent = sim.def.tutorial; tutorialBar.classList.remove('is-off'); }
+      else tutorialBar.classList.add('is-off');
+      showScreen('playing');
+    }
+
+    function calculateStarsAndScore() {
+      const totalG = sim.gems.length, gotG = sim.collectedCount;
+      let stars = 1;
+      if (totalG === 0 || gotG >= totalG) stars = 3;
+      else if (gotG >= Math.ceil(totalG * 0.5)) stars = 2;
+      const timeBonus = Math.max(50, Math.floor(250 - sim.time * 8));
+      return { stars, levelScore: Math.floor(300 + gotG * 150 + stars * 100 + timeBonus) };
+    }
+
+    async function finishLevelOverlay() {
+      const won = sim.status === 'done' && !sim.loseReason;
+      const isGrandComplete = won && (currentLevelIdx === TOTAL_LEVELS - 1);
+      const statusEl = document.getElementById('end-status');
+      const reasonEl = document.getElementById('end-reason');
+      const starsEl = document.getElementById('end-stars');
+
+      let stars = 0, levelScore = 0, isNewRecord = false;
+      if (won) {
+        const res = calculateStarsAndScore();
+        stars = res.stars; levelScore = res.levelScore; sim.score = levelScore;
+        const key = String(sim.def.id);
+        if (stars > Number(savedData.levelStars[key] || 0)) savedData.levelStars[key] = stars;
+        if (levelScore > Number(savedData.levelScores[key] || 0)) savedData.levelScores[key] = levelScore;
+        if (sim.def.id >= savedData.unlockedLevel && savedData.unlockedLevel < TOTAL_LEVELS) savedData.unlockedLevel = sim.def.id + 1;
+
+        const totalScore = computeTotalScore(savedData.levelScores);
+        if (totalScore > savedData.highScore) { savedData.highScore = totalScore; isNewRecord = true; }
+        await saveData();
+        if (isNewRecord) sendScoreSafe(savedData.highScore);
+
+        if (isGrandComplete) {
+          statusEl.textContent = 'HOÀN THÀNH 25 MÀN!'; statusEl.className = 'end-status grand';
+          reasonEl.textContent = 'Chúc mừng bạn đã chinh phục trọn vẹn Ngôi Đền Giải Cứu!';
+        } else {
+          statusEl.textContent = `CHIẾN THẮNG! (Màn ${sim.def.id})`; statusEl.className = 'end-status win';
+          const meltTxt = sim.meltedCount > 0 ? ` • ${sim.meltedCount} bị tan chảy` : '';
+          reasonEl.textContent = `Thu thập ${sim.collectedCount}/${sim.gems.length} bảo vật${meltTxt}${isNewRecord ? ' • Kỷ lục mới!' : ''}`;
+        }
+      } else {
+        statusEl.textContent = 'THẤT BẠI!'; statusEl.className = 'end-status lose';
+        reasonEl.textContent = sim.loseReason || 'Thử lại thứ tự kéo chốt khác nhé!';
+      }
+
+      starsEl.innerHTML = '';
+      for (let i = 1; i <= 3; i++) {
+        const sp = document.createElement('span'); sp.textContent = '⭐';
+        if (i > stars) sp.className = 'star-dim';
+        starsEl.appendChild(sp);
+      }
+      document.getElementById('end-level-score').textContent = String(levelScore);
+      document.getElementById('end-total-score').textContent = String(savedData.highScore);
+      btnEndNext.classList.toggle('is-off', !(won && currentLevelIdx < TOTAL_LEVELS - 1));
+      showScreen('ended');
+    }
+
+    function triggerPullPin(p) {
+      if (!p || p.state === 'removed' || p.state === 'pulling') return;
+      p.state = 'pulling'; sim.pullsCount += 1; hintTimer = 0; SFX.pull();
+      for (let step = 1; step <= sim.pins.length; step++) {
+        const idx = (focusedPinIdx + step) % sim.pins.length;
+        if (sim.pins[idx].state !== 'removed' && sim.pins[idx].state !== 'pulling') { focusedPinIdx = idx; break; }
+      }
+    }
+
+    function cyclePinFocus(dir) {
+      if (!sim || sim.status !== 'playing') return;
+      for (let step = 1; step <= sim.pins.length; step++) {
+        const idx = (focusedPinIdx + dir * step + sim.pins.length * 4) % sim.pins.length;
+        if (sim.pins[idx].state !== 'removed' && sim.pins[idx].state !== 'pulling') { focusedPinIdx = idx; SFX.grab(); return; }
+      }
+    }
+
+    function showNextHint() {
+      if (!sim || sim.status !== 'playing') return;
+      for (const solId of sim.def.solution) {
+        const p = sim.pins.find(item => item.id === solId);
+        if (p && p.state !== 'removed' && p.state !== 'pulling') {
+          hintPinId = p.id; hintTimer = 3.5; focusedPinIdx = p.idx;
+          tutorialBar.textContent = `Gợi ý: Hãy kéo Chốt #${p.id} đang phát sáng xanh!`;
+          tutorialBar.classList.remove('is-off'); SFX.click(); return;
+        }
+      }
+      tutorialBar.textContent = 'Đừng kéo các chốt bẫy còn lại — hãy chờ nhân vật về đích!';
+      tutorialBar.classList.remove('is-off'); SFX.click();
+    }
+
+    function findPinAtVirtual(vx, vy) {
+      if (!sim || sim.status !== 'playing') return null;
+      let best = null, bestD = 32;
+      for (const p of sim.pins) {
+        if (p.state === 'removed' || p.state === 'pulling') continue;
+        const seg = getPinActiveSegment(p), dH = Math.hypot(vx - seg.x2, vy - seg.y2);
+        if (dH < 28 && dH < bestD) { best = p; bestD = dH; continue; }
+        const { cx, cy } = closestPointOnSeg(vx, vy, seg.x1, seg.y1, seg.x2, seg.y2), dS = Math.hypot(vx - cx, vy - cy);
+        if (dS < 22 && dS < bestD) { best = p; bestD = dS; }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (isSystemPaused || isManualPaused || !isBootReady) return;
+      unlockAudioOnGesture();
+      if (appState !== 'playing' || !sim || sim.status !== 'playing') return;
+      const pt = screenToVirtual(e.clientX, e.clientY), hit = findPinAtVirtual(pt.x, pt.y);
+      if (hit) {
+        activeDrag = { pin: hit, pointerId: e.pointerId, startVx: pt.x, startVy: pt.y, startProg: hit.progress, startTime: gameTime, movedDist: 0 };
+        hit.state = 'dragging'; focusedPinIdx = hit.idx; hoveredPinId = hit.id; SFX.grab();
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (isSystemPaused || isManualPaused || !isBootReady) return;
+      if (appState !== 'playing' || !sim || sim.status !== 'playing') return;
+      const pt = screenToVirtual(e.clientX, e.clientY);
+      if (activeDrag && activeDrag.pointerId === e.pointerId) {
+        const p = activeDrag.pin, dvx = pt.x - activeDrag.startVx, dvy = pt.y - activeDrag.startVy;
+        activeDrag.movedDist = Math.max(activeDrag.movedDist, Math.hypot(dvx, dvy));
+        const nextProg = Math.max(0, Math.min(1, activeDrag.startProg + (dvx * p.dx + dvy * p.dy) / p.pullDist));
+        p.progress = nextProg;
+        if (nextProg >= 0.42) { activeDrag = null; triggerPullPin(p); }
+      } else {
+        const hov = findPinAtVirtual(pt.x, pt.y);
+        hoveredPinId = hov ? hov.id : null; canvas.style.cursor = hov ? 'pointer' : 'default';
+      }
+    });
+
+    function finishPointerDrag(e) {
+      if (!activeDrag || activeDrag.pointerId !== e.pointerId) return;
+      const drag = activeDrag; activeDrag = null; const p = drag.pin;
+      if (p.state === 'removed' || p.state === 'pulling') return;
+      if ((drag.movedDist < 12 && (gameTime - drag.startTime) < 0.45) || p.progress >= 0.3) triggerPullPin(p);
+      else { p.state = 'rebounding'; SFX.snapBack(); }
+    }
+    canvas.addEventListener('pointerup', finishPointerDrag);
+    canvas.addEventListener('pointercancel', finishPointerDrag);
+
+    function getFocusableItemsForScreen() {
+      if (isManualPaused) return Array.from(pauseActionsEl.querySelectorAll('button:not(.is-off)'));
+      if (appState === 'menu') return Array.from(screenMenu.querySelectorAll('button[data-kb="menu"]:not(.is-off)'));
+      if (appState === 'levels') { const list = Array.from(levelGridEl.querySelectorAll('.lvl-tile.unlocked')); list.push(btnLevelsBack); return list; }
+      if (appState === 'ended') return Array.from(modalEnd.querySelectorAll('button[data-kb="end"]:not(.is-off)'));
+      return [];
+    }
+
+    function refreshKeyboardSelectionVisual() {
+      document.querySelectorAll('.kb-selected').forEach(el => el.classList.remove('kb-selected'));
+      const list = getFocusableItemsForScreen();
+      if (!list.length) return;
+      kbSelectedIndex = ((kbSelectedIndex % list.length) + list.length) % list.length;
+      list[kbSelectedIndex].classList.add('kb-selected');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (isSystemPaused || !isBootReady) return;
+      unlockAudioOnGesture();
+      const key = e.key, lower = key.toLowerCase();
+      if (key === 'Escape') {
+        if (e.repeat) return;
+        e.preventDefault();
+        if (isManualPaused) resumeManualPause();
+        else if (appState === 'playing') openManualPause();
+        else if (appState === 'levels') { SFX.click(); showScreen('menu'); }
+        return;
+      }
+      if (isManualPaused || appState === 'menu' || appState === 'levels' || appState === 'ended') {
+        const list = getFocusableItemsForScreen();
+        if (!list.length) return;
+        if (key === 'ArrowDown' || lower === 's' || key === 'ArrowRight' || lower === 'd' || key === 'Tab') {
+          e.preventDefault();
+          kbSelectedIndex = (kbSelectedIndex + ((appState === 'levels' && (key === 'ArrowDown' || lower === 's')) ? 5 : 1)) % list.length;
+          refreshKeyboardSelectionVisual(); SFX.grab();
+        } else if (key === 'ArrowUp' || lower === 'w' || key === 'ArrowLeft' || lower === 'a') {
+          e.preventDefault();
+          kbSelectedIndex = (kbSelectedIndex - ((appState === 'levels' && (key === 'ArrowUp' || lower === 'w')) ? 5 : 1) + list.length) % list.length;
+          refreshKeyboardSelectionVisual(); SFX.grab();
+        } else if (key === 'Enter' || key === ' ') {
+          if (e.repeat) return;
+          e.preventDefault();
+          if (list[kbSelectedIndex] && !list[kbSelectedIndex].disabled) list[kbSelectedIndex].click();
+        }
+        return;
+      }
+      if (appState === 'playing' && sim && sim.status === 'playing') {
+        if (key === 'Tab' || key === 'ArrowRight' || lower === 'd' || key === 'ArrowDown' || lower === 's') { e.preventDefault(); cyclePinFocus(1); }
+        else if (key === 'ArrowLeft' || lower === 'a' || key === 'ArrowUp' || lower === 'w') { e.preventDefault(); cyclePinFocus(-1); }
+        else if (key === ' ' || key === 'Enter') {
+          if (e.repeat) return;
+          e.preventDefault();
+          const p = sim.pins[focusedPinIdx];
+          if (p && p.state !== 'removed' && p.state !== 'pulling') triggerPullPin(p);
+        } else if (lower === 'r') { if (e.repeat) return; e.preventDefault(); SFX.click(); startLevel(currentLevelIdx); }
+        else if (lower === 'h') { if (e.repeat) return; e.preventDefault(); showNextHint(); }
+      }
+    });
+
+    btnPlay.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); startLevel(savedData.unlockedLevel - 1); } });
+    btnLevels.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); buildLevelGrid(); showScreen('levels'); } });
+    btnLevelsBack.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); refreshMenuStats(); showScreen('menu'); } });
+    function toggleSoundSetting() {
+      if (isSystemPaused || !isBootReady) return;
+      savedData.soundEnabled = !savedData.soundEnabled;
+      unlockAudioOnGesture();
+      syncAudioContextState();
+      if (savedData.soundEnabled) SFX.click();
+      updateSoundUI(); saveData();
+    }
+
+    ['pointerdown', 'touchend', 'pointerup', 'mousedown', 'click', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, () => {
+        if (!isSystemPaused) unlockAudioOnGesture();
+      }, { capture: true, passive: true });
+    });
+    btnMenuSound.addEventListener('click', toggleSoundSetting);
+    btnHudSound.addEventListener('click', toggleSoundSetting);
+    btnHint.addEventListener('click', () => { if (!isSystemPaused && !isManualPaused && isBootReady) { unlockAudioOnGesture(); showNextHint(); } });
+    btnRestart.addEventListener('click', () => { if (!isSystemPaused && !isManualPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); startLevel(currentLevelIdx); } });
+    btnPause.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); openManualPause(); } });
+    btnResume.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); resumeManualPause(); } });
+    btnPauseRestart.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); startLevel(currentLevelIdx); } });
+    btnPauseLevels.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); isManualPaused = false; modalPause.classList.add('is-off'); buildLevelGrid(); showScreen('levels'); } });
+    btnPauseMenu.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); isManualPaused = false; modalPause.classList.add('is-off'); refreshMenuStats(); showScreen('menu'); } });
+    btnEndNext.addEventListener('click', () => { if (!isSystemPaused && isBootReady && currentLevelIdx + 1 < TOTAL_LEVELS) { unlockAudioOnGesture(); SFX.click(); startLevel(currentLevelIdx + 1); } });
+    btnEndReplay.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); startLevel(currentLevelIdx); } });
+    btnEndMenu.addEventListener('click', () => { if (!isSystemPaused && isBootReady) { unlockAudioOnGesture(); SFX.click(); refreshMenuStats(); showScreen('menu'); } });
+
+    // =========================================================================
+    // 7. SYSTEM PAUSE / RESUME & MAIN ANIMATION LOOP (dt-based, NO setTimeout)
+    // =========================================================================
+    let rafId = null, lastTime = performance.now();
+
+    function resetDragAndInputState() {
+      if (activeDrag && activeDrag.pin && activeDrag.pin.state === 'dragging') { activeDrag.pin.state = 'locked'; activeDrag.pin.progress = 0; }
+      activeDrag = null; hoveredPinId = null;
+    }
+
+    function openManualPause() {
+      if (appState !== 'playing' || isSystemPaused) return;
+      isManualPaused = true; resetDragAndInputState();
+      pauseDescEl.textContent = 'Trò chơi đang tạm dừng.'; pauseActionsEl.classList.remove('is-off');
+      modalPause.classList.remove('is-off'); kbSelectedIndex = 0; refreshKeyboardSelectionVisual();
+    }
+
+    function resumeManualPause() {
+      if (!isManualPaused || isSystemPaused) return;
+      isManualPaused = false; modalPause.classList.add('is-off'); lastTime = performance.now();
+    }
+
+    function handleSystemPause() {
+      if (isSystemPaused) return;
+      isSystemPaused = true;
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      resetDragAndInputState();
+      if (audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend().catch(() => {}); } catch (e) {} }
+      document.body.classList.add('yt-paused');
+      pauseDescEl.textContent = 'Trò chơi đang tạm dừng bởi hệ thống.';
+      pauseActionsEl.classList.add('is-off');
+      modalPause.classList.remove('is-off');
+    }
+
+    function handleSystemResume() {
+      if (!isSystemPaused) return;
+      isSystemPaused = false;
+      document.body.classList.remove('yt-paused');
+      if (isManualPaused && appState === 'playing') {
+        pauseDescEl.textContent = 'Trò chơi đang tạm dừng.'; pauseActionsEl.classList.remove('is-off'); modalPause.classList.remove('is-off');
+      } else modalPause.classList.add('is-off');
+      lastTime = performance.now();
+      syncAudioContextState();
+      if (isBootReady && rafId === null) rafId = requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop(now) {
+      if (isSystemPaused) { rafId = null; return; }
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now; gameTime += dt;
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+      if (hintTimer > 0) hintTimer = Math.max(0, hintTimer - dt);
+
+      for (const m of dustMotes) { m.y += m.vy * dt; if (m.y < -10) { m.y = VH + 10; m.x = Math.random() * VW; } }
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const c = confetti[i]; c.vy += 320 * dt; c.vx *= 0.99; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vrot * dt; c.life -= dt;
+        if (c.life <= 0) confetti.splice(i, 1);
+      }
+      if (!isManualPaused && (appState === 'playing' || appState === 'ended')) stepPhysics(dt);
+      renderFrame();
+      rafId = requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 8. YOUTUBE PLAYABLES COMPLIANT BOOT SEQUENCE
+    // =========================================================================
+    window.addEventListener('resize', () => { resizeCanvas(); renderFrame(); });
+
+    function boot() {
+      btnPlay.disabled = true; btnLevels.disabled = true; btnMenuSound.disabled = true;
+      initSystemListeners(); resizeCanvas(); refreshMenuStats(); showScreen('menu');
+      renderFrame();
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(async () => {
+          safeFirstFrameReady();
+          await loadData();
+          refreshMenuStats(); updateSoundUI();
+          btnPlay.disabled = false; btnLevels.disabled = false; btnMenuSound.disabled = false;
+          isBootReady = true; refreshKeyboardSelectionVisual();
+          safeGameReady();
+          lastTime = performance.now();
+          if (!isSystemPaused && rafId === null) rafId = requestAnimationFrame(gameLoop);
+        });
+      });
+    }
+
+    boot();
+  })();
+  </script>
+</body>
+</html>
